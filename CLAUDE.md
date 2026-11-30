@@ -1,18 +1,21 @@
 # hu-transit-mcp-remote
 
-Remote (Streamable HTTP) deployment of the third-party MCP server kukshaus/hu-transit-mcp on Azure
-Container Apps, with Entra ID sign-in, OpenTofu infrastructure and a Claude plugin. Public repo,
-MIT-0.
+Remote (Streamable HTTP) MCP server for Budapest and Hungarian public transport, on Azure Container
+Apps, with Entra ID sign-in, OpenTofu infrastructure and a Claude plugin. Written in Go, ported
+from the third-party kukshaus/hu-transit-mcp (MIT). Public repo, MIT-0.
 
-**Read [docs/BRIEF.md](docs/BRIEF.md) before any work.** It holds the decisions, the design and the
-phases. Where later docs or ADRs differ from it, they're current.
+**Read [docs/BRIEF.md](docs/BRIEF.md) and [docs/adr/](docs/adr/README.md) before any work.** The
+brief holds the original decisions, the design and the phases; where an ADR differs from it, the
+ADR is current.
 
-- Upstream code is untrusted until reviewed: clone, fetch and diff it only inside `sbx`, never in
-  this repo or with plain `git` on `~/.cache/sbx/`. Never bump the pinned upstream commit without
-  reading the diff and adding an entry to `REVIEW.md`.
+- Implementation is on hold until the shared DNS repository exists (brief's "Status").
+- Upstream code is untrusted: reading it (on GitHub, or a clone in `~/.cache/sbx/`) is fine;
+  cloning, fetching, building or running it only inside `sbx`, never with plain `git` on
+  `~/.cache/sbx/`. Ported files keep upstream's credit (`NOTICE`).
 - Never `tofu apply`, never run the bootstrap's apply or migrate recipes, and never sign in to Azure
   yourself. `tofu plan` only when asked; never post plan text (addresses and counts only).
 - No secrets in the repo, the image or the plugin: the BKK key lives in Key Vault (filled from
   `pass` by a recipe the maintainer runs). Never read the real key; tests use a dummy key.
 - Deployment values (subscription, tenant, object IDs) are GitHub secrets and variables, never
   committed. The public domain `hu-transit.mcp.gergodrazsdik.com` may appear in docs and the plugin.
+- DNS records live in the separate DNS repository, never in this project's state (ADR 0002).

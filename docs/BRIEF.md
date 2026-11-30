@@ -4,6 +4,45 @@ Written 2026-11-30, before any code. It records what was decided, what was found
 the details, and the order to build in. Items marked **Verify** are assumptions to check early;
 the design changes if one fails.
 
+## Status (2026-11-30, after the first planning session)
+
+Implementation is on hold until the shared DNS repository exists (a few days). The
+[ADRs](adr/README.md) change parts of this brief and win where they differ:
+
+- [ADR 0001](adr/0001-own-server-in-go.md): our own server in Go, ported from upstream, replaces
+  the pinned upstream build. Everything below about `UPSTREAM_SHA`, `REVIEW.md`, FastMCP, the
+  Python entry point, `upstream-diff`/`bump`/`bump-bases` and `upstream-watch` is superseded.
+- [ADR 0002](adr/0002-dns-in-the-dns-repository.md): the records go in a separate DNS repository,
+  not in Weesite's `PROD_DNS_RECORDS`.
+- [ADR 0003](adr/0003-certificate-and-allowlist.md): DigiCert's validation addresses join the
+  allowlist, or the managed certificate can't be issued or renewed.
+- [ADR 0004](adr/0004-plugin-and-skill.md): the plugin stays; skills over MCP don't replace it yet.
+
+Other results from that session:
+
+- GitHub issues are off (wiki and projects already were). Nothing needs them any more.
+- BKK key: no separate key for now (maintainer). `just bkk-key` stores the existing one
+  (`pass` entry `bkk/futar-api-key`, the box's) in Key Vault; a separate key can replace it later
+  with the same recipe.
+- Testing from this machine (Claude Code, `curl`): a maintainer-only recipe adds the current public
+  IP as a named allow rule (`az containerapp ingress access-restriction set`) and another removes
+  it. The rule is drift while it exists; the next `infra-apply` removes it too. Claude Code isn't
+  a main use case, so nothing else changes for it.
+- Entra: `gergodrazsdik.com` is a verified domain in the subscription's tenant (maintainer), so
+  `https://hu-transit.mcp.gergodrazsdik.com/mcp` is a valid Application ID URI. That **Verify**
+  item and the `MS=` TXT record are gone.
+- Container Apps: the cool-down is `cooldown_period_in_seconds` in `azurerm_container_app`'s
+  `template` (azurerm 4.54.0 and later, at least 1, default 300). It applies only to scaling from
+  the last replica to zero; `polling_interval_in_seconds` doesn't apply to HTTP scale rules.
+- Dependabot's docker ecosystem reads `Containerfile` (dependabot-core #11141), so it can keep the
+  base image digests current.
+- Claude's docs list Entra among providers that serve only `/.well-known/openid-configuration`, and
+  say the metadata should advertise `code_challenge_methods_supported`. Whether Claude accepts
+  Entra's metadata without it is still the sign-in spike's main question.
+- Still to verify: denied IPs don't wake a scaled-to-zero app, the cold start against the
+  10-second limit, the environment quota in `polandcentral`, a public client's code redemption,
+  the own OAuth client on a plugin's bundled connector, Claude in Chrome and mobile.
+
 ## Goal
 
 Use the hu-transit MCP tools from Claude where a local stdio server can't run: claude.ai on the web,
