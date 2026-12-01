@@ -9,7 +9,7 @@ Adapted from Weesite's bootstrap.
 | Area | Resources |
 | --- | --- |
 | State | `rg-hutransit-tfstate` with a storage account (`sthutransitstate<suffix>`: LRS, blob versioning, 30-day soft delete, shared keys off, Entra ID only) and one container per state: `bootstrap`, `prod` |
-| Encryption | Key Vault `kv-hutransit-state-<suffix>` (RBAC, purge protection, 90-day soft delete) with one RSA key per state, used by OpenTofu's `azure_vault` key provider |
+| Encryption | Key Vault `kv-hutransit-tf-<suffix>` (RBAC, purge protection, 90-day soft delete) with one RSA key per state, used by OpenTofu's `azure_vault` key provider |
 | App resource group | `rg-hutransit-prod`, with a monthly budget (alerts at 80% spent and 100% forecast) |
 | Identities | User-assigned managed identities with GitHub federated credentials (no client secrets), in the state resource group: `id-hutransit-plan` and `id-hutransit-apply-prod` |
 | Sign-in | The Entra app registration `hu-transit-mcp` and its service principal: Application ID URI `https://<mcp_hostname>/mcp`, scope `mcp.access`, v2 tokens, public client with Claude's redirect URI, assignment required, the runner assigned ([signin.tf](signin.tf), [ADR 0005](../../docs/adr/0005-app-registration-in-the-bootstrap.md)) |

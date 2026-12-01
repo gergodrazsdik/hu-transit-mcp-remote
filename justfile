@@ -198,7 +198,7 @@ startup: build
 
 # Shell for the bootstrap recipes, run in infra/bootstrap: does the state Key Vault exist (its name
 # resolves)? Without getent, a name_suffix or working DNS it can't tell, and answers yes.
-_state_vault_check := 'suffix=$(sed -n "s/^[[:space:]]*name_suffix[[:space:]]*=[[:space:]]*\"\([a-z0-9]*\)\".*/\1/p" bootstrap.auto.tfvars 2>/dev/null || true); state_exists() { [ -z "$suffix" ] || ! command -v getent >/dev/null || ! getent hosts login.microsoftonline.com >/dev/null || getent hosts "kv-hutransit-state-$suffix.vault.azure.net" >/dev/null; }'
+_state_vault_check := 'suffix=$(sed -n "s/^[[:space:]]*name_suffix[[:space:]]*=[[:space:]]*\"\([a-z0-9]*\)\".*/\1/p" bootstrap.auto.tfvars 2>/dev/null || true); state_exists() { [ -z "$suffix" ] || ! command -v getent >/dev/null || ! getent hosts login.microsoftonline.com >/dev/null || getent hosts "kv-hutransit-tf-$suffix.vault.azure.net" >/dev/null; }'
 
 # First bootstrap run only: local, unencrypted state until `just bootstrap-migrate` (maintainer; infra/bootstrap/README.md)
 [group('bootstrap')]
@@ -298,7 +298,7 @@ _bootstrap command:
     else
       {{ _state_vault_check }}
       if ! state_exists; then
-        echo "error: the state Key Vault kv-hutransit-state-$suffix isn't there. On a first run, run just bootstrap-first-run first." >&2
+        echo "error: the state Key Vault kv-hutransit-tf-$suffix isn't there. On a first run, run just bootstrap-first-run first." >&2
         exit 1
       fi
       echo "bootstrap: remote state (encrypted)"

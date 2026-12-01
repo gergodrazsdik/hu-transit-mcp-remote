@@ -11,7 +11,7 @@ locals {
   # variables.
   state_resource_group_name  = "rg-${local.workload}-tfstate"
   state_storage_account_name = "st${local.workload}state${var.name_suffix}"
-  state_key_vault_name       = "kv-${local.workload}-state-${var.name_suffix}"
+  state_key_vault_name       = "kv-${local.workload}-tf-${var.name_suffix}" # at most 24 characters
   state_key_vault_uri        = "https://${local.state_key_vault_name}.vault.azure.net"
 
   # One state container and one encryption key per state: the bootstrap's own and prod's.
