@@ -32,3 +32,6 @@ dist/
 .idea/
 *.swp
 .DS_Store
+
+# lefthook
+lefthook-local.yml

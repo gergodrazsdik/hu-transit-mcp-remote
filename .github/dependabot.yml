@@ -1,0 +1,17 @@
+---
+# New releases wait 7 days before Dependabot proposes them, major versions too.
+# Go modules, the Containerfile's base images and the OpenTofu providers join
+# when their files exist (phases 2 and 3).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: ci
+    groups:
+      github-actions:
+        patterns: ["*"]

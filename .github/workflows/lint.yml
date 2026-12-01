@@ -1,0 +1,83 @@
+---
+name: lint
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  lint:
+    name: lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    env:
+      HUTRANSIT_REQUIRE_TOOLS: "1"
+      # Linter versions; bump together with the local toolchain (Dependabot only updates actions).
+      JUST_VERSION: "1.59.0"
+      YAMLLINT_VERSION: "1.38.0"
+      TYPOS_VERSION: "1.52.2"
+      ZIZMOR_VERSION: "1.33.1"
+      MARKDOWNLINT_CLI2_VERSION: "0.24.2"
+      ACTIONLINT_VERSION: "v1.7.12"
+      EDITORCONFIG_CHECKER_VERSION: "v4.0.2"
+      GITLEAKS_VERSION: "v8.30.1"
+      PINACT_VERSION: "v5.0.2"
+      HADOLINT_VERSION: "v2.15.1"
+      TOFU_VERSION: "1.13.10"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # gitleaks scans the history
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: "1.27"
+          cache: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+      - name: Install linters
+        run: |
+          pipx install "rust-just==${JUST_VERSION}"
+          pipx install "yamllint==${YAMLLINT_VERSION}"
+          pipx install "typos==${TYPOS_VERSION}"
+          pipx install "zizmor==${ZIZMOR_VERSION}"
+          go install "github.com/rhysd/actionlint/cmd/actionlint@${ACTIONLINT_VERSION}"
+          go install "github.com/editorconfig-checker/editorconfig-checker/v4/cmd/editorconfig-checker@${EDITORCONFIG_CHECKER_VERSION}"
+          go install "github.com/zricethezav/gitleaks/v8@${GITLEAKS_VERSION}"
+          go install "github.com/suzuki-shunsuke/pinact/v5/cmd/pinact@${PINACT_VERSION}"
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+      - name: Install hadolint (release binary, checksum verified)
+        run: |
+          tmp=$(mktemp -d)
+          base="https://github.com/hadolint/hadolint/releases/download/${HADOLINT_VERSION}"
+          curl -fsSL -o "$tmp/hadolint-linux-x86_64" "$base/hadolint-linux-x86_64"
+          curl -fsSL -o "$tmp/checksums.sha256" "$base/checksums.sha256"
+          (cd "$tmp" && sha256sum --check --ignore-missing --strict checksums.sha256)
+          install -m 0755 "$tmp/hadolint-linux-x86_64" "$(go env GOPATH)/bin/hadolint"
+      - name: Install OpenTofu (release archive, checksum verified)
+        run: |
+          tmp=$(mktemp -d)
+          base="https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}"
+          archive="tofu_${TOFU_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$tmp/$archive" "$base/$archive"
+          curl -fsSL -o "$tmp/sums" "$base/tofu_${TOFU_VERSION}_SHA256SUMS"
+          (cd "$tmp" && sha256sum --check --ignore-missing --strict sums)
+          tar -xzf "$tmp/$archive" -C "$tmp" tofu
+          install -m 0755 "$tmp/tofu" "$(go env GOPATH)/bin/tofu"
+      # Exact version, like the pipx and go installs above; no lockfile for one CLI.
+      - name: Install markdownlint-cli2
+        run: npm install -g "markdownlint-cli2@${MARKDOWNLINT_CLI2_VERSION}"  # zizmor: ignore[adhoc-packages]
+      - name: just lint
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # pinact resolves the pinned SHAs (read-only)
+        run: just lint

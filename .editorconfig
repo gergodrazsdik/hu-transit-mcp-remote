@@ -1,0 +1,29 @@
+root = true
+
+[*]
+charset = utf-8
+end_of_line = lf
+insert_final_newline = true
+trim_trailing_whitespace = true
+indent_style = space
+indent_size = 2
+
+# gofmt indents with tabs.
+[{*.go,go.mod,go.sum}]
+indent_style = tab
+indent_size = unset
+
+[*.md]
+# Two trailing spaces are a Markdown hard line break; nested list
+# indentation follows the list marker width, not a fixed size.
+trim_trailing_whitespace = false
+indent_size = unset
+
+[justfile]
+# Recipe bodies use 4 spaces.
+indent_size = unset
+
+[{LICENSE,NOTICE}]
+# Licence texts, kept verbatim.
+indent_style = unset
+indent_size = unset

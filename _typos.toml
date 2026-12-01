@@ -1,0 +1,6 @@
+# typos configuration (https://github.com/crate-ci/typos)
+[files]
+extend-exclude = ["LICENSE", "NOTICE"]
+
+[default.extend-words]
+# Project vocabulary that is not a typo.
