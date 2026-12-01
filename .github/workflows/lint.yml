@@ -32,7 +32,6 @@ jobs:
       GITLEAKS_VERSION: "v8.30.1"
       PINACT_VERSION: "v5.0.2"
       HADOLINT_VERSION: "v2.15.1"
-      TOFU_VERSION: "1.13.10"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -64,20 +63,11 @@ jobs:
           curl -fsSL -o "$tmp/checksums.sha256" "$base/checksums.sha256"
           (cd "$tmp" && sha256sum --check --ignore-missing --strict checksums.sha256)
           install -m 0755 "$tmp/hadolint-linux-x86_64" "$(go env GOPATH)/bin/hadolint"
-      - name: Install OpenTofu (release archive, checksum verified)
-        run: |
-          tmp=$(mktemp -d)
-          base="https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}"
-          archive="tofu_${TOFU_VERSION}_linux_amd64.tar.gz"
-          curl -fsSL -o "$tmp/$archive" "$base/$archive"
-          curl -fsSL -o "$tmp/sums" "$base/tofu_${TOFU_VERSION}_SHA256SUMS"
-          (cd "$tmp" && sha256sum --check --ignore-missing --strict sums)
-          tar -xzf "$tmp/$archive" -C "$tmp" tofu
-          install -m 0755 "$tmp/tofu" "$(go env GOPATH)/bin/tofu"
       # Exact version, like the pipx and go installs above; no lockfile for one CLI.
       - name: Install markdownlint-cli2
         run: npm install -g "markdownlint-cli2@${MARKDOWNLINT_CLI2_VERSION}"  # zizmor: ignore[adhoc-packages]
-      - name: just lint
+      # The infrastructure checks run in the infra-static workflow.
+      - name: just lint-core
         env:
           GITHUB_TOKEN: ${{ github.token }} # pinact resolves the pinned SHAs (read-only)
-        run: just lint
+        run: just lint-core

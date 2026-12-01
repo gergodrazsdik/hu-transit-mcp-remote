@@ -1,6 +1,5 @@
 ---
 # New releases wait 7 days before Dependabot proposes them, major versions too.
-# The OpenTofu providers join when infra/ exists (phase 3).
 version: 2
 updates:
   # The server's modules, and the linters' (tools/go.mod).
@@ -32,8 +31,11 @@ updates:
     groups:
       base-images:
         patterns: ["*"]
+  # The workflows (/ reads .github/workflows) and the composite actions, which / alone doesn't read.
   - package-ecosystem: github-actions
-    directory: /
+    directories:
+      - /
+      - /.github/actions/*
     schedule:
       interval: weekly
     cooldown:
@@ -42,4 +44,19 @@ updates:
       prefix: ci
     groups:
       github-actions:
+        patterns: ["*"]
+  # OpenTofu providers: the version constraints in versions.tf and each root's lock file. The lock
+  # files record registry.opentofu.org, which the terraform ecosystem doesn't read.
+  - package-ecosystem: opentofu
+    directories:
+      - /infra/bootstrap
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: build
+      include: scope
+    groups:
+      opentofu-providers:
         patterns: ["*"]

@@ -1,0 +1,30 @@
+# Inputs for infra/bootstrap. Copy to bootstrap.auto.tfvars (gitignored) and fill in your own
+# values; never commit the copy.
+
+# Azure subscription to deploy into (az account show --query id -o tsv).
+subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# Region for everything. Container Apps environments are limited per region and subscription:
+# check Portal, Quotas, Container Apps for room for one more.
+location = "polandcentral"
+
+# 3-6 lowercase letters or digits that make the storage account and Key Vault names globally
+# unique. Pick once: changing it replaces both.
+name_suffix = "abc123"
+
+# The repository: https://github.com/<github_owner>/<github_repository>
+github_owner      = "example-owner"
+github_repository = "hu-transit-mcp-remote"
+
+# GitHub logins that approve prod deployments and pull request plans.
+reviewers = ["example-owner"]
+
+# The MCP server's hostname. Its domain must be a verified custom domain of the tenant.
+mcp_hostname = "hu-transit.mcp.example.com"
+
+# Users who may sign in besides you, the runner (object IDs; usually none).
+# allowed_user_object_ids = []
+
+# Monthly budget of the app's resource group, and who gets the alerts.
+budget_amount         = 5
+budget_contact_emails = ["owner@example.com"]

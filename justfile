@@ -59,14 +59,18 @@ doctor:
 hooks:
     lefthook install
 
-# Every check on the whole repository, as CI runs them
+# Every check on the whole repository
 [group('check')]
-lint: lint-docs lint-workflows lint-scripts lint-go lint-containers lint-infra secrets
+lint: lint-core lint-infra
+
+# Everything but the infrastructure checks (the lint workflow)
+[group('check')]
+lint-core: lint-docs lint-workflows lint-scripts lint-go lint-containers secrets
 
 # Markdown, YAML, spelling and editorconfig
 [group('check')]
 lint-docs:
-    scripts/with-tool.sh markdownlint-cli2 "**/*.md"
+    git ls-files -z '*.md' | xargs -0 scripts/with-tool.sh markdownlint-cli2
     scripts/with-tool.sh yamllint --strict .
     scripts/with-tool.sh typos
     scripts/with-tool.sh editorconfig-checker
@@ -78,7 +82,7 @@ lint-workflows:
     set -euo pipefail
     [ -d .github/workflows ] || { echo "no workflows yet"; exit 0; }
     scripts/with-tool.sh actionlint
-    scripts/with-tool.sh zizmor --offline --no-progress .github/workflows
+    scripts/with-tool.sh zizmor --offline --no-progress .github/workflows .github/actions
     scripts/with-tool.sh pinact run --check
 
 # Shell scripts
@@ -100,13 +104,20 @@ lint-go:
 lint-containers:
     git ls-files -z '*Containerfile*' '*Dockerfile*' | xargs -0 -r scripts/with-tool.sh hadolint
 
-# OpenTofu formatting
+# OpenTofu: fmt, validate (each root, without a backend), TFLint and Checkov (the infra-static workflow)
 [group('check')]
 lint-infra:
     #!/usr/bin/env bash
     set -euo pipefail
-    [ -d infra ] || { echo "no infrastructure yet"; exit 0; }
     scripts/with-tool.sh tofu fmt -check -recursive infra
+    for root in infra/*/; do
+      echo "validate: $root"
+      scripts/with-tool.sh tofu -chdir="$root" init -backend=false -input=false -lockfile=readonly >/dev/null
+      scripts/with-tool.sh tofu -chdir="$root" validate -no-color
+    done
+    scripts/with-tool.sh tflint --init --config "$PWD/.tflint.hcl"
+    scripts/with-tool.sh tflint --recursive --config "$PWD/.tflint.hcl"
+    scripts/with-tool.sh checkov --config-file .checkov.yaml
 
 # Secrets in the history and the working tree
 [group('check')]
@@ -184,3 +195,114 @@ startup: build
       echo "run $i: $(( ($(date +%s%N) - start) / 1000000 )) ms (podman run included)"
       podman stop -t 2 "$name" >/dev/null
     done
+
+# Shell for the bootstrap recipes, run in infra/bootstrap: does the state Key Vault exist (its name
+# resolves)? Without getent, a name_suffix or working DNS it can't tell, and answers yes.
+_state_vault_check := 'suffix=$(sed -n "s/^[[:space:]]*name_suffix[[:space:]]*=[[:space:]]*\"\([a-z0-9]*\)\".*/\1/p" bootstrap.auto.tfvars 2>/dev/null || true); state_exists() { [ -z "$suffix" ] || ! command -v getent >/dev/null || ! getent hosts login.microsoftonline.com >/dev/null || getent hosts "kv-hutransit-state-$suffix.vault.azure.net" >/dev/null; }'
+
+# First bootstrap run only: local, unencrypted state until `just bootstrap-migrate` (maintainer; infra/bootstrap/README.md)
+[group('bootstrap')]
+bootstrap-first-run:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd infra/bootstrap
+    if [ -f first_run_override.tf ]; then
+      echo "bootstrap: the first run is already set up"
+      exit 0
+    fi
+    if grep -qs '"azurerm"' .terraform/terraform.tfstate; then
+      {{ _state_vault_check }}
+      if state_exists; then
+        echo "error: this checkout already uses the remote state, so the first run is over" >&2
+        exit 1
+      fi
+      # A plan tried the remote state before it existed: forget that backend (not state).
+      rm .terraform/terraform.tfstate
+    fi
+    cat > first_run_override.tf <<'EOF'
+    # Written by `just bootstrap-first-run`; removed by `just bootstrap-migrate`.
+    # The first run can't use the storage account and Key Vault it creates.
+    terraform {
+      backend "local" {}
+      encryption {
+        method "unencrypted" "first_run" {}
+        state {
+          method = method.unencrypted.first_run
+        }
+        plan {
+          method = method.unencrypted.first_run
+        }
+      }
+    }
+    EOF
+    echo "bootstrap: first run, with local unencrypted state. Next: just bootstrap-apply, then just bootstrap-migrate."
+
+# Plan the bootstrap (maintainer; needs `az login` and a GitHub token)
+[group('bootstrap')]
+bootstrap-plan: (_bootstrap "plan")
+
+# Apply the bootstrap after showing the plan (maintainer only, never agents)
+[group('bootstrap')]
+bootstrap-apply: (_bootstrap "apply")
+
+# Move the bootstrap's state from the first run into the storage account, encrypted (maintainer only, never agents)
+[group('bootstrap')]
+bootstrap-migrate:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd infra/bootstrap
+    if [ ! -f first_run_override.tf ] || [ ! -s terraform.tfstate ]; then
+      echo "error: nothing to migrate; run just bootstrap-first-run and just bootstrap-apply first" >&2
+      exit 1
+    fi
+    if [ -z "${GITHUB_TOKEN:-}" ]; then GITHUB_TOKEN=$(gh auth token); export GITHUB_TOKEN; fi
+    tmp=$(mktemp -d)
+    restore() {
+      rm -f migrate_override.tf
+      if [ -f "$tmp/first_run_override.tf" ]; then mv "$tmp/first_run_override.tf" .; fi
+      rm -rf "$tmp"
+    }
+    trap restore EXIT
+    mv first_run_override.tf "$tmp/"
+    # Read the unencrypted local state once; everything written is encrypted.
+    cat > migrate_override.tf <<'EOF'
+    terraform {
+      encryption {
+        method "unencrypted" "migrate" {}
+        state {
+          method = method.aes_gcm.state
+          fallback {
+            method = method.unencrypted.migrate
+          }
+        }
+      }
+    }
+    EOF
+    tofu init -lockfile=readonly -migrate-state
+    rm -f migrate_override.tf "$tmp/first_run_override.tf"
+    tofu plan -input=false
+    echo "bootstrap: state migrated. If the plan above shows no changes, delete the local plaintext copies:"
+    echo "  rm infra/bootstrap/terraform.tfstate infra/bootstrap/terraform.tfstate.backup"
+
+[private]
+_bootstrap command:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    cd infra/bootstrap
+    if [ ! -f bootstrap.auto.tfvars ]; then
+      echo "error: copy infra/bootstrap/bootstrap.auto.tfvars.example to bootstrap.auto.tfvars and fill it in" >&2
+      exit 1
+    fi
+    if [ -f first_run_override.tf ]; then
+      echo "bootstrap: first run (local, unencrypted state)"
+    else
+      {{ _state_vault_check }}
+      if ! state_exists; then
+        echo "error: the state Key Vault kv-hutransit-state-$suffix isn't there. On a first run, run just bootstrap-first-run first." >&2
+        exit 1
+      fi
+      echo "bootstrap: remote state (encrypted)"
+    fi
+    if [ -z "${GITHUB_TOKEN:-}" ]; then GITHUB_TOKEN=$(gh auth token); export GITHUB_TOKEN; fi
+    tofu init -input=false -lockfile=readonly
+    tofu {{ command }} -input=false

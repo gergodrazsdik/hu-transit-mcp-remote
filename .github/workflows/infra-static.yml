@@ -1,0 +1,43 @@
+---
+name: infra-static
+
+# Static infrastructure checks with no credentials: tofu fmt and validate, TFLint and Checkov
+# (`just lint-infra`).
+
+on:
+  pull_request:
+    paths: ["infra/**", ".tflint.hcl", ".checkov.yaml", ".github/actions/setup-infra-tools/**", ".github/workflows/infra-static.yml", "justfile"]
+  push:
+    branches: [main]
+    paths: ["infra/**", ".tflint.hcl", ".checkov.yaml", ".github/actions/setup-infra-tools/**", ".github/workflows/infra-static.yml", "justfile"]
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  infra-static:
+    name: infra-static
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    env:
+      HUTRANSIT_REQUIRE_TOOLS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-infra-tools
+        with:
+          tflint: "true"
+      - name: just lint-infra
+        env:
+          GITHUB_TOKEN: ${{ github.token }} # tflint --init fetches the ruleset (read-only)
+        run: just lint-infra

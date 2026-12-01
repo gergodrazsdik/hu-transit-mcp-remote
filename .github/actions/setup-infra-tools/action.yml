@@ -1,0 +1,51 @@
+---
+name: Set up the infrastructure tools
+description: >-
+  OpenTofu, just and Checkov (and TFLint on request) at the versions the
+  infra workflows use, adapted from Weesite's. Bump them together with the
+  local toolchain; Dependabot only updates the actions. OpenTofu is checked
+  against a pinned SHA-256; just and Checkov come from requirements.txt,
+  hash-locked (how to regenerate it is at its top).
+
+inputs:
+  tflint:
+    description: Also install TFLint.
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Install OpenTofu
+      shell: bash
+      env:
+        TOFU_VERSION: "1.13.10"
+        # The zip's SHA-256, pinned here: OpenTofu runs with the apply identity and decrypts the
+        # state. Taken from the release's SHA256SUMS once that file's signature checks out
+        # against OpenTofu's release workflow (cosign verify-blob). Update both together.
+        TOFU_SHA256: "c1f0d6b34d8328f963d3b1ad10896fae30a6c6890596190ffef477dab991090f"
+      run: |
+        set -euo pipefail
+        tmp=$(mktemp -d)
+        archive="tofu_${TOFU_VERSION}_linux_amd64.zip"
+        curl -fsSL -o "$tmp/$archive" "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/$archive"
+        echo "$TOFU_SHA256  $tmp/$archive" | sha256sum --check --strict
+        unzip -q -o "$tmp/$archive" tofu -d "$tmp"
+        # /usr/local/bin is already on PATH: no write to $GITHUB_PATH.
+        sudo install -m 0755 "$tmp/tofu" /usr/local/bin/tofu
+        tofu version
+    - uses: terraform-linters/setup-tflint@6ffdbaa3be476b3431f7275c26966ef32ff60337 # v6.3.2
+      if: inputs.tflint == 'true'
+      with:
+        tflint_version: "v0.66.0"
+    - name: Install just and Checkov
+      shell: bash
+      run: |
+        set -euo pipefail
+        # From requirements.txt, every package checked against its hash: these jobs hold Azure
+        # tokens. Linked into /usr/local/bin, already on PATH.
+        tools="$RUNNER_TEMP/infra-tools"
+        python3 -m venv "$tools"
+        "$tools/bin/pip" install --quiet --require-hashes --no-deps --only-binary :all: -r "$GITHUB_ACTION_PATH/requirements.txt"
+        sudo ln -sf "$tools/bin/checkov" /usr/local/bin/checkov
+        sudo ln -sf "$tools/bin/just" /usr/local/bin/just
