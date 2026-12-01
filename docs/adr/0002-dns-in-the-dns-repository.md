@@ -48,22 +48,23 @@ This project's side:
 
 ## Amendment (2026-12-01): dg-dns
 
-The DNS repository is `~/projects/dg-dns` (private), and Weesite has moved to it. Only Weesite's
-records come from its live resources; every other record is a static entry in dg-dns's
-`dns/records.auto.tfvars`, which the maintainer changes from a dg-dns session (pull request, plan,
-merge, CI applies). So for this project:
+The DNS repository is `~/projects/dg-dns` (private), and Weesite has moved to it. Static records
+are entries in its `dns/records.auto.tfvars`, but a Container App's custom domain records aren't:
+`dns/weesite.tf` reads them from Weesite's live resources with `azapi` data sources (the app's
+`properties.configuration.ingress.fqdn` and `properties.customDomainVerificationId`, the
+environment's `properties.staticIp`), with Reader on its resource group, so they follow the app
+when it or its environment is replaced. This project's records come the same way:
 
-- No data sources and no Reader role: the "Handing them over" and "Reader access" rows above are
-  replaced by this. `infra/app` still outputs the two records and the apply job summary prints
-  them, ready to paste:
-
-  ```hcl
-  "hu-transit.mcp"       = { cname = "<the app's ingress FQDN>" }
-  "asuid.hu-transit.mcp" = { txt = ["<the app's custom_domain_verification_id>"] }
-  ```
-
-- The values change only if the Container App or its environment is recreated; then the
-  maintainer updates the entries in dg-dns before the custom domain is added again.
+- dg-dns reads `ca-hutransit` (and, for an apex only, `cae-hutransit-prod`) in `rg-hutransit-prod`
+  and writes CNAME `hu-transit.mcp` to the app's ingress FQDN and TXT `asuid.hu-transit.mcp` with
+  its verification ID. Its identity needs Reader on `rg-hutransit-prod`, granted on dg-dns's side.
+- Today dg-dns's `weesite` variable holds one app. Adding this one means generalising it into a
+  list of Container Apps (resource group, app, environment, hostnames), a change made from a dg-dns
+  session. Until then the custom domain (phase 5) waits; nothing else does.
+- The data sources fail while `ca-hutransit` doesn't exist, so dg-dns adds this app only after the
+  first `infra/app` apply. The order stays: apply here without the domain, dg-dns apply, apply here
+  with the domain.
+- `infra/app` still outputs the resource names and hostname dg-dns needs, for the hand-over.
 - dg-dns's CAA record already allows `digicert.com` (Container Apps' managed certificates), so no
   CAA change is needed.
 - Nothing in this project creates or changes DNS records, with OpenTofu, `az` or the portal.
