@@ -76,3 +76,30 @@ Chosen option: 3, a Go rewrite, as the maintainer chose (2026-11-30).
   container) and the box is archived.
 - Cold start target: container start to ready in well under a second; measure the whole wake-up
   (activation, pull, start) from Claude against the 10-second limit.
+
+## Amendment (2026-12-02): as built in phase 2
+
+What the implementation settled, where the table above left it open or differs:
+
+- **Versions:** go-sdk v1.9.0, golang-jwt v5.3.1 (v5.4.0 was two days old: the 7-day cooldown),
+  `golang.org/x/time` and `x/sync`. staticcheck and govulncheck live in `tools/go.mod`
+  (`go tool -modfile=tools/go.mod …`), so they aren't dependencies of the server.
+- **MCP options:** `mcp.StreamableHTTPOptions{Stateless: true, JSONResponse: true}`; a stateless
+  server answers `tools/call` without an `initialize` first.
+- **Auth:** golang-jwt with our own small JWKS fetch (`internal/entra`), no JWKS library. The SDK's
+  `RequireBearerToken` sends `Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource/mcp",
+  scope="<App ID URI>/mcp.access"`. Entra's `scp` has the short scope, so the verifier returns it in
+  full form for the middleware's check; the challenge then names the scope as Entra expects it
+  requested. `ALLOWED_OIDS` is required: no list, no start.
+- **Rate limits:** per tool call inside the handlers, not as HTTP `429` (`initialize` and
+  `tools/list` don't spend the BKK quota): per user, global and per Budapest day, refused as a tool
+  error that says when to retry. Besides that, the FUTÁR client caps itself at 10 requests a
+  second, `/mcp` serves at most 16 requests at once (`503` beyond), and the SDK's 413 body limit
+  applies.
+- **Local runs:** `AUTH_DISABLED=true` turns sign-in off and is refused when `CONTAINER_APP_NAME`
+  is set (Container Apps sets it in every replica); `just run` and `just smoke` publish the port on
+  `127.0.0.1` only. A `-stdio` flag serves the same tools over stdio, without sign-in.
+- **Output:** each tool returns structured content with an output schema; `find_stop` wraps its
+  list in `{count, stops}`. A plan's merged walks now add their metres (upstream kept the first).
+- **Image:** 13.8 MB, UID 65532, `LICENSE` and `NOTICE` under `/licenses`; container start to a
+  healthy `/healthz` in about 0.4 s locally, `podman run` included (`just startup`).

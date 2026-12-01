@@ -2,6 +2,10 @@
 
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
+export GOTOOLCHAIN := "local"
+
+image := "localhost/hu-transit-mcp:dev"
+
 # List the recipes
 default:
     @just --list --unsorted
@@ -82,14 +86,14 @@ lint-workflows:
 lint-scripts:
     git ls-files -z '*.sh' | xargs -0 -r scripts/with-tool.sh shellcheck
 
-# Go: gofmt and go vet
+# Go: gofmt, go vet, staticcheck, govulncheck and the tests
 [group('check')]
 lint-go:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    [ -f go.mod ] || { echo "no Go module yet"; exit 0; }
     scripts/gofmt-check.sh
     go vet ./...
+    go tool -modfile=tools/go.mod staticcheck ./...
+    go tool -modfile=tools/go.mod govulncheck ./...
+    go test ./...
 
 # Containerfiles
 [group('check')]
@@ -113,7 +117,70 @@ secrets:
 # Format the Go code
 [group('dev')]
 fmt:
+    gofmt -w .
+
+# Run the tests
+[group('dev')]
+test *args:
+    go test {{ args }} ./...
+
+# Build the image (hu-transit-mcp:dev)
+[group('image')]
+build:
+    podman build -f Containerfile -t {{ image }} \
+      --build-arg VERSION="$(git describe --always --dirty)" \
+      --build-arg REVISION="$(git rev-parse HEAD)" .
+
+# Run the image on localhost:8080 without sign-in and with a dummy key
+[group('image')]
+run: build
+    podman run --rm -p 127.0.0.1:8080:8080 -e BKK_API_KEY=dummy -e AUTH_DISABLED=true {{ image }}
+
+# Smoke test the image without sign-in: initialize, tools/list, a call that reaches FUTÁR
+[group('image')]
+smoke: build
     #!/usr/bin/env bash
     set -euo pipefail
-    [ -f go.mod ] || { echo "no Go module yet"; exit 0; }
-    gofmt -w .
+    name=hu-transit-smoke-$$
+    podman run -d --rm --name "$name" -p 127.0.0.1:18080:8080 \
+      -e BKK_API_KEY=dummy -e AUTH_DISABLED=true {{ image }} >/dev/null
+    trap 'podman stop -t 2 "$name" >/dev/null' EXIT
+    scripts/wait-healthy.sh http://127.0.0.1:18080
+    scripts/smoke.sh tools http://127.0.0.1:18080
+
+# Smoke test the image with sign-in: the metadata and the 401 challenge (made-up Entra values)
+[group('image')]
+smoke-auth: build
+    #!/usr/bin/env bash
+    set -euo pipefail
+    name=hu-transit-smoke-auth-$$
+    resource=https://hu-transit.mcp.gergodrazsdik.com/mcp
+    podman run -d --rm --name "$name" -p 127.0.0.1:18081:8080 -e BKK_API_KEY=dummy \
+      -e MCP_RESOURCE_URL="$resource" \
+      -e ENTRA_TENANT_ID=00000000-0000-0000-0000-000000000001 \
+      -e ENTRA_CLIENT_ID=00000000-0000-0000-0000-000000000002 \
+      -e ALLOWED_OIDS=00000000-0000-0000-0000-000000000003 \
+      {{ image }} >/dev/null
+    trap 'podman stop -t 2 "$name" >/dev/null' EXIT
+    scripts/wait-healthy.sh http://127.0.0.1:18081
+    scripts/smoke.sh auth http://127.0.0.1:18081 "$resource"
+
+# SBOM and vulnerability scan of the image (fails on fixable high or critical)
+[group('image')]
+scan: build
+    syft {{ image }} -o syft-json=artifacts/sbom.json -o table
+    grype sbom:artifacts/sbom.json --only-fixed --fail-on high
+
+# Time from container start to a healthy /healthz, five runs
+[group('image')]
+startup: build
+    #!/usr/bin/env bash
+    set -euo pipefail
+    for i in 1 2 3 4 5; do
+      name=hu-transit-startup-$$-$i
+      start=$(date +%s%N)
+      podman run -d --rm --name "$name" -p 127.0.0.1:18082:8080 -e BKK_API_KEY=dummy -e AUTH_DISABLED=true {{ image }} >/dev/null
+      until curl -fsS -o /dev/null http://127.0.0.1:18082/healthz 2>/dev/null; do sleep 0.01; done
+      echo "run $i: $(( ($(date +%s%N) - start) / 1000000 )) ms (podman run included)"
+      podman stop -t 2 "$name" >/dev/null
+    done

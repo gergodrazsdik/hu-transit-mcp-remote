@@ -4,3 +4,5 @@ extend-exclude = ["LICENSE", "NOTICE"]
 
 [default.extend-words]
 # Project vocabulary that is not a typo.
+# Hungarian: "tere" (square, as in Örs vezér tere).
+tere = "tere"

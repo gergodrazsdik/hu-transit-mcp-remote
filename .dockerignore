@@ -1,0 +1,9 @@
+# Only what the Containerfile copies.
+*
+!go.mod
+!go.sum
+!cmd/
+!internal/
+!LICENSE
+!NOTICE
+**/*_test.go
