@@ -1,6 +1,6 @@
 # 0002: DNS records in the shared DNS repository
 
-- Status: accepted (maintainer, 2026-11-30); waiting for the DNS repository
+- Status: accepted (maintainer, 2026-11-30); amended 2026-12-01 (dg-dns is live)
 - Date: 2026-11-30
 - Supersedes: the brief's "DNS" finding and "DNS and custom domain" section, phase 5
 
@@ -45,3 +45,25 @@ This project's side:
   waits. The Entra Application ID URI is on the custom domain, so the sign-in spike with claude.ai
   waits for it too.
 - The brief's idea of delegating `mcp.gergodrazsdik.com` later is dropped.
+
+## Amendment (2026-12-01): dg-dns
+
+The DNS repository is `~/projects/dg-dns` (private), and Weesite has moved to it. Only Weesite's
+records come from its live resources; every other record is a static entry in dg-dns's
+`dns/records.auto.tfvars`, which the maintainer changes from a dg-dns session (pull request, plan,
+merge, CI applies). So for this project:
+
+- No data sources and no Reader role: the "Handing them over" and "Reader access" rows above are
+  replaced by this. `infra/app` still outputs the two records and the apply job summary prints
+  them, ready to paste:
+
+  ```hcl
+  "hu-transit.mcp"       = { cname = "<the app's ingress FQDN>" }
+  "asuid.hu-transit.mcp" = { txt = ["<the app's custom_domain_verification_id>"] }
+  ```
+
+- The values change only if the Container App or its environment is recreated; then the
+  maintainer updates the entries in dg-dns before the custom domain is added again.
+- dg-dns's CAA record already allows `digicert.com` (Container Apps' managed certificates), so no
+  CAA change is needed.
+- Nothing in this project creates or changes DNS records, with OpenTofu, `az` or the portal.

@@ -6,6 +6,6 @@ current.
 | ADR | Title | Status |
 | --- | --- | --- |
 | [0001](0001-own-server-in-go.md) | Our own server, in Go, instead of the pinned upstream | accepted |
-| [0002](0002-dns-in-the-dns-repository.md) | DNS records in the shared DNS repository | accepted, waiting on that repository |
+| [0002](0002-dns-in-the-dns-repository.md) | DNS records in the shared DNS repository | accepted, amended for dg-dns |
 | [0003](0003-certificate-and-allowlist.md) | Managed certificate with DigiCert in the allowlist | accepted |
 | [0004](0004-plugin-and-skill.md) | Keep the plugin; skills over MCP later | accepted |

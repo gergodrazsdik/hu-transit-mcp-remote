@@ -8,7 +8,6 @@ from the third-party kukshaus/hu-transit-mcp (MIT). Public repo, MIT-0.
 brief holds the original decisions, the design and the phases; where an ADR differs from it, the
 ADR is current.
 
-- Implementation is on hold until the shared DNS repository exists (brief's "Status").
 - Upstream code is untrusted: reading it (on GitHub, or a clone in `~/.cache/sbx/`) is fine;
   cloning, fetching, building or running it only inside `sbx`, never with plain `git` on
   `~/.cache/sbx/`. Ported files keep upstream's credit (`NOTICE`).
@@ -18,4 +17,5 @@ ADR is current.
   `pass` by a recipe the maintainer runs). Never read the real key; tests use a dummy key.
 - Deployment values (subscription, tenant, object IDs) are GitHub secrets and variables, never
   committed. The public domain `hu-transit.mcp.gergodrazsdik.com` may appear in docs and the plugin.
-- DNS records live in the separate DNS repository, never in this project's state (ADR 0002).
+- DNS records live in dg-dns, never in this project (ADR 0002): say exactly which records are
+  needed and the maintainer adds them there.

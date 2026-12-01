@@ -6,7 +6,9 @@ the design changes if one fails.
 
 ## Status (2026-11-30, after the first planning session)
 
-Implementation is on hold until the shared DNS repository exists (a few days). The
+The shared DNS repository (dg-dns) is live since 2026-12-01, so implementation can start. The
+maintainer confirmed on 2026-12-01: owner-only Entra sign-in and scale to zero stay (serving the
+public was costed and dropped: request charges aren't capped by the replica limit). The
 [ADRs](adr/README.md) change parts of this brief and win where they differ:
 
 - [ADR 0001](adr/0001-own-server-in-go.md): our own server in Go, ported from upstream, replaces
