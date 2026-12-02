@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "hu-transit": {
+      "type": "http",
+      "url": "https://hu-transit.mcp.gergodrazsdik.com/mcp"
+    }
+  }
+}

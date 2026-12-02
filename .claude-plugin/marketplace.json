@@ -1,0 +1,15 @@
+{
+  "name": "hu-transit",
+  "description": "Budapest and Hungarian public transport for Claude: live departures, trip planning, MÁV trains and service alerts.",
+  "owner": {
+    "name": "Gergő Drazsdik",
+    "url": "https://gergodrazsdik.com"
+  },
+  "plugins": [
+    {
+      "name": "hu-transit",
+      "source": "./plugins/hu-transit",
+      "description": "The hu-transit connector (BKK FUTÁR: metro, tram, bus, HÉV, MÁV trains, Volánbusz) and a skill for using it."
+    }
+  ]
+}

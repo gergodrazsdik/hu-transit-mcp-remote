@@ -1,0 +1,54 @@
+---
+name: plugin-release
+
+# On a tag `plugin-v<version>` (the version in plugins/hu-transit/.claude-plugin/plugin.json),
+# checks the plugin and attaches a zip of plugins/hu-transit to a GitHub release, for claude.ai's
+# Add > Upload plugin. The marketplace itself needs no release: claude.ai and Claude Code read it
+# from the default branch.
+
+on:
+  push:
+    tags: ["plugin-v*"]
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # create the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the plugin and its version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          scripts/check-plugin.sh
+          version=$(jq -r .version plugins/hu-transit/.claude-plugin/plugin.json)
+          if [ "$TAG" != "plugin-v$version" ]; then
+            echo "::error::The tag $TAG doesn't match plugin.json's version $version."
+            exit 1
+          fi
+      - name: Zip and release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          zip="$RUNNER_TEMP/hu-transit-${TAG#plugin-v}.zip"
+          # The plugin folder as the zip's single top-level entry, as Upload plugin accepts.
+          (cd plugins && zip -r -X -q "$zip" hu-transit)
+          unzip -l "$zip"
+          gh release create "$TAG" "$zip" --verify-tag --title "Plugin ${TAG#plugin-v}" \
+            --notes "The hu-transit plugin for claude.ai: **Customize > Plugins > Add > Upload plugin**, then connect the connector (see the plugin's README)."

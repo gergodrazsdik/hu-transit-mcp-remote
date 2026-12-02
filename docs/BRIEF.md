@@ -74,8 +74,14 @@ Other results from that session:
 - 2026-12-02, after phase 6: `main` is protected from here on (ruleset in `.github/rulesets/`,
   `just github-settings`): pull requests only, squash merges, signed commits, the four checks
   required. Squash because GitHub signs the squash commit.
-- Still to verify: the own OAuth client on a plugin's bundled connector, Claude in Chrome and
-  mobile.
+- Verified 2026-12-02 (phase 7): a plugin's bundled connector takes our own OAuth client: claude.ai
+  asked to connect it on install, recognised that it needs sign-in, and offered the custom OAuth
+  option with a client ID field (`just client-id` prints it). So the plugin replaces the custom
+  connector; the maintainer removed the custom connector and the local server in claude.ai first.
+  The skill and connector work on the web and on mobile. On mobile, with no starting point given,
+  Claude took one from memory rather than the device's location; the skill now says to use a
+  location tool when there is one, and otherwise to ask.
+- Still to verify: Claude in Chrome.
 
 ## Goal
 
@@ -464,8 +470,8 @@ The repository is also a plugin marketplace:
 .claude-plugin/marketplace.json        marketplace "hu-transit", one plugin
 plugins/hu-transit/
   .claude-plugin/plugin.json           name "hu-transit", version, description, author, license
-  .mcp.json                            { "hu-transit": { "type": "http",
-                                         "url": "https://hu-transit.mcp.gergodrazsdik.com/mcp" } }
+  .mcp.json                            { "mcpServers": { "hu-transit": { "type": "http",
+                                         "url": "https://hu-transit.mcp.gergodrazsdik.com/mcp" } } }
   skills/hu-transit/SKILL.md           when and how to use the tools
   README.md                            (40+ words: what it does, how to use it, what data it sends)
   LICENSE
@@ -482,10 +488,10 @@ Install: claude.ai **Customize > Plugins > Add marketplace** with this repositor
 connect the bundled connector on the plugin's **Connectors** tab and sign in with Microsoft.
 A release workflow attaches a zip of `plugins/hu-transit` for **Upload plugin**.
 
-**Verify**: whether the plugin's **Connectors** tab lets you enter your own OAuth client ID (Entra
-has no DCR or CIMD). If not, add the connector by URL under **Customize > Connectors** with the
-client ID, keep the same URL in `.mcp.json` so Claude shows one set of tools, and say so in the
-plugin's README.
+**Verify** (done 2026-12-02: it does, see the status above): whether the plugin's **Connectors**
+tab lets you enter your own OAuth client ID (Entra has no DCR or CIMD). If not, add the connector
+by URL under **Customize > Connectors** with the client ID, keep the same URL in `.mcp.json` so
+Claude shows one set of tools, and say so in the plugin's README.
 
 Known trade-off: the plugin syncs into Claude Code, which connects from this machine and is blocked
 by the allowlist. Disable the plugin's server there (`/mcp`) and keep the local `hu-transit` server;

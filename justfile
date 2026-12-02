@@ -65,7 +65,7 @@ lint: lint-core lint-infra
 
 # Everything but the infrastructure checks (the lint workflow)
 [group('check')]
-lint-core: lint-docs lint-workflows lint-scripts lint-go lint-containers secrets
+lint-core: lint-docs lint-workflows lint-scripts lint-go lint-containers lint-plugin secrets
 
 # Markdown, YAML, spelling and editorconfig
 [group('check')]
@@ -89,6 +89,18 @@ lint-workflows:
 [group('check')]
 lint-scripts:
     git ls-files -z '*.sh' | xargs -0 -r scripts/with-tool.sh shellcheck
+
+# The marketplace and plugin: scripts/check-plugin.sh, and `claude plugin validate` where Claude Code is installed
+[group('check')]
+lint-plugin:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    scripts/check-plugin.sh
+    if command -v claude >/dev/null; then
+      claude plugin validate . | tail -1
+    else
+      echo "claude not installed: skipped claude plugin validate"
+    fi
 
 # Go: gofmt, go vet, staticcheck, govulncheck and the tests
 [group('check')]
@@ -333,6 +345,11 @@ restart:
     az containerapp revision restart --resource-group rg-hutransit-prod --name ca-hutransit --revision "$revision" --only-show-errors --output none
     echo "Restarted $revision."
 
+# Print the app registration's client ID, for the connector's custom OAuth settings (maintainer; needs `az login`)
+[group('maintainer')]
+client-id:
+    @az ad app list --display-name hu-transit-mcp --query "[0].appId" --output tsv
+
 # Print the app's generated hostname (maintainer; needs `az login`)
 [group('maintainer')]
 url:
@@ -366,3 +383,16 @@ github-settings repo="gergodrazsdik/hu-transit-mcp-remote":
 [group('maintainer')]
 github-settings-check repo="gergodrazsdik/hu-transit-mcp-remote":
     scripts/github-settings.sh --check {{ repo }}
+
+# Zip plugins/hu-transit into dist/ for claude.ai's Upload plugin (as the plugin-release workflow does)
+[group('dev')]
+plugin-zip:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    scripts/check-plugin.sh
+    version=$(jq -r .version plugins/hu-transit/.claude-plugin/plugin.json)
+    mkdir -p dist
+    zip="$PWD/dist/hu-transit-$version.zip"
+    rm -f "$zip"
+    (cd plugins && zip -r -X -q "$zip" hu-transit)
+    echo "$zip"

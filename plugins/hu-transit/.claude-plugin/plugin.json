@@ -1,0 +1,14 @@
+{
+  "name": "hu-transit",
+  "displayName": "Hungarian public transport",
+  "version": "0.1.0",
+  "description": "Live public transport in Budapest and Hungary from the official BKK FUTÁR API: departures with delays, trip planning, the day's direct MÁV trains between stations, and service alerts. Bundles the hu-transit connector and a skill on stop names, times and which tool to use.",
+  "author": {
+    "name": "Gergő Drazsdik",
+    "url": "https://gergodrazsdik.com"
+  },
+  "homepage": "https://github.com/gergodrazsdik/hu-transit-mcp-remote",
+  "repository": "https://github.com/gergodrazsdik/hu-transit-mcp-remote",
+  "license": "MIT-0",
+  "keywords": ["budapest", "hungary", "public-transport", "bkk", "mav", "mcp"]
+}
