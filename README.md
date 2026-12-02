@@ -87,7 +87,7 @@ approval in the `plan` environment), and merging to `main` applies them and depl
 | Recipe | Does |
 | --- | --- |
 | `just bkk-key` | Stores the BKK key from `pass` as a new Key Vault version and restarts the app |
-| `just disable`, `just enable` | Kill switch: deactivates the app's revisions (nothing serves or wakes), and back. A deploy or an app change in `infra-apply` makes a new, active revision |
+| `just disable`, `just enable` | Kill switch: deactivates the app's revisions, and back. While off, every request gets `404` (even before the allowlist) and nothing wakes; the domain and allowlist stay. A deploy or an app change in `infra-apply` makes a new, active revision |
 | `just allow-my-ip`, `just deny-my-ip` | Lets this machine through the allowlist for `curl` tests, and back (Claude Code doesn't need it: it reaches the server through the account's connector) |
 | `just client-id` | Prints the app registration's client ID, for the connector |
 | `just release` | Tags the plugin's version on `main`; the `plugin-release` workflow attaches the zip |
