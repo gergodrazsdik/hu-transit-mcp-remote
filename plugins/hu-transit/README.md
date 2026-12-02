@@ -39,6 +39,13 @@ In Claude Code, install it with:
 There the plugin's server can't connect: the server only accepts requests from Anthropic's
 addresses. Turn it off with `/mcp` and keep a local server; the skill still applies.
 
+## Updates
+
+A new version is a tag in the repository; the marketplace reads `main`. Claude Desktop's automatic
+sync can take a while to notice one: open the plugin, choose **Check for updates**, then
+**Update**. When a release adds or changes tools, also refresh the connector's tools (on the
+plugin's **Connectors** tab), or Claude keeps the old list.
+
 ## Data
 
 Your questions' stops, places, coordinates, times and line numbers go to the server, which asks
