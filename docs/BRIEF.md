@@ -74,6 +74,13 @@ Other results from that session:
 - 2026-12-02, after phase 6: `main` is protected from here on (ruleset in `.github/rulesets/`,
   `just github-settings`): pull requests only, squash merges, signed commits, the four checks
   required. Squash because GitHub signs the squash commit.
+- Phase 8 (2026-12-02): a weekly `drift` workflow (the plan with the plan identity, which trusts
+  `main`, and the certificate's expiry read from the served certificate), a request alert (over
+  300 requests an hour, mailed to the subscription's Owners through a role receiver, so no address
+  in the code), a kill switch (`just disable` deactivates the revisions, `just enable` activates
+  the latest) and the README with setup, costs and operations. The rate limits stay at 30 a minute
+  per user, 60 in all and 500 a day. The upstream watch is dropped (maintainer): since the Go
+  rewrite there's no pinned upstream code to compare.
 - Verified 2026-12-02 (phase 7): a plugin's bundled connector takes our own OAuth client: claude.ai
   asked to connect it on install, recognised that it needs sign-in, and offered the custom OAuth
   option with a client ID field (`just client-id` prints it). So the plugin replaces the custom

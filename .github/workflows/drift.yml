@@ -1,0 +1,84 @@
+---
+name: drift
+
+# Weekly: plans infra/app with the read-only plan identity (it trusts runs on main) and fails when
+# Azure differs from the code, and fails when the custom domain's certificate expires within 30
+# days (ADR 0003: renewal needs DigiCert's addresses in the allowlist). Issues are off in this
+# repository, so a failed run is the signal: GitHub mails the maintainer. Counts and addresses
+# only: the plan never leaves the runner.
+
+on:
+  schedule:
+    - cron: "23 5 * * 1" # Mondays, 05:23 UTC
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ${{ github.workflow }}
+  cancel-in-progress: false
+
+jobs:
+  drift:
+    name: drift
+    # A repository without a bootstrap has nothing to plan against.
+    if: vars.TF_STATE_STORAGE_ACCOUNT != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # OIDC token for the plan identity
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ secrets.AZURE_PLAN_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      TF_IN_AUTOMATION: "true"
+      TF_VAR_use_oidc: "true"
+      TF_VAR_state_resource_group: ${{ vars.TF_STATE_RESOURCE_GROUP }}
+      TF_VAR_state_storage_account: ${{ vars.TF_STATE_STORAGE_ACCOUNT }}
+      TF_VAR_state_key_vault_uri: ${{ vars.TF_STATE_KEY_VAULT_URI }}
+      TF_VAR_image: ghcr.io/${{ github.repository_owner }}/hu-transit-mcp:main
+      TF_VAR_mcp_hostname: ${{ vars.MCP_HOSTNAME }}
+      TF_VAR_custom_domain: ${{ vars.CUSTOM_DOMAIN == 'true' }}
+      TF_VAR_entra_tenant_id: ${{ secrets.AZURE_TENANT_ID }}
+      TF_VAR_entra_client_id: ${{ secrets.ENTRA_CLIENT_ID }}
+      TF_VAR_allowed_oids: ${{ secrets.ALLOWED_OIDS }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-infra-tools
+      - name: Plan
+        id: plan
+        run: scripts/infra-plan.sh "$RUNNER_TEMP/plan" >> "$GITHUB_OUTPUT"
+      - name: Report
+        env:
+          CHANGES: ${{ steps.plan.outputs.changes }}
+        run: |
+          cat "$RUNNER_TEMP/plan/prod.summary.md" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${CHANGES:-0}" -gt 0 ]; then
+            echo "::error::Drift: the plan wants $CHANGES change(s). Fix Azure or the code, then run this workflow again."
+            exit 1
+          fi
+          echo "No drift."
+
+  certificate:
+    name: certificate
+    if: vars.CUSTOM_DOMAIN == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check the certificate's expiry
+        env:
+          HOST: ${{ vars.MCP_HOSTNAME }}
+        run: scripts/check-cert.sh "$HOST" 30 | tee -a "$GITHUB_STEP_SUMMARY"

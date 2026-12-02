@@ -109,6 +109,13 @@ variable "warm_hours" {
   }
 }
 
+variable "alert_requests_per_hour" {
+  description = "Requests in an hour above which the request alert mails the subscription's Owners. A conversation with a few tool calls makes a few dozen."
+  type        = number
+  default     = 300
+  nullable    = false
+}
+
 variable "logs" {
   description = "Send console and system logs to a Log Analytics workspace (0.05 GB daily cap, 30 days). Off: only the live console stream (az containerapp logs show)."
   type        = bool
