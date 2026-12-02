@@ -1,13 +1,16 @@
 ---
 name: image
 
-# Builds the image, makes its SBOM and scans it (every PR and push that touches it); on the default
+# Builds the image, makes its SBOM and scans it (every PR, and pushes that touch it); on the default
 # branch also pushes it to GHCR (by digest, tagged with the commit and `main`) and deploys it to
 # prod after the reviewer's approval (scripts/deploy-app.sh).
 
+# Pull requests always build: `build` is a required check, so it has to report on every one.
 on:
   pull_request:
-    paths: &paths
+  push:
+    branches: [main]
+    paths:
       - "cmd/**"
       - "internal/**"
       - "go.mod"
@@ -18,9 +21,6 @@ on:
       - "NOTICE"
       - "scripts/deploy-app.sh"
       - ".github/workflows/image.yml"
-  push:
-    branches: [main]
-    paths: *paths
   workflow_dispatch:
 
 permissions: {}

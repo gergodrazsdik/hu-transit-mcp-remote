@@ -5,8 +5,7 @@ name: infra-static
 # (`just lint-infra`).
 
 on:
-  pull_request:
-    paths: ["infra/**", ".tflint.hcl", ".checkov.yaml", ".github/actions/setup-infra-tools/**", ".github/workflows/infra-static.yml", "justfile"]
+  pull_request: # every one: `infra-static` is a required check
   push:
     branches: [main]
     paths: ["infra/**", ".tflint.hcl", ".checkov.yaml", ".github/actions/setup-infra-tools/**", ".github/workflows/infra-static.yml", "justfile"]
