@@ -41,8 +41,11 @@ Other results from that session:
 - Claude's docs list Entra among providers that serve only `/.well-known/openid-configuration`, and
   say the metadata should advertise `code_challenge_methods_supported`. Whether Claude accepts
   Entra's metadata without it is still the sign-in spike's main question.
-- Still to verify: denied IPs don't wake a scaled-to-zero app, the cold start against the
-  10-second limit, the environment quota in `polandcentral`, a public client's code redemption,
+- Verified 2026-12-02 (phase 4): requests the IP allowlist refuses don't wake a scaled-to-zero
+  app (it scaled to zero 97 s into the check, then 48 refused requests over two minutes left it at 0
+  replicas for the next three minutes); refusals take 0.1-0.4 s. `polandcentral` had room for the
+  environment.
+- Still to verify: the cold start against the 10-second limit, a public client's code redemption,
   the own OAuth client on a plugin's bundled connector, Claude in Chrome and mobile.
 
 ## Goal
