@@ -35,3 +35,9 @@ descriptions too, so a client without the skill still gets them.
 Revisit serving the skill from the server when Claude's docs confirm it for custom connectors and
 go-sdk supports the extension; then make sure the plugin's skill and the server's don't both load
 under different names.
+
+## Amendment (2026-12-02): Claude Code uses the remote server
+
+hu-transit-mcp-box is archived and Claude Code uses this server through the plugin, so the first
+point above no longer holds: skills over MCP would now reach Claude Code too. The decision stands
+until claude.ai's custom connectors get them, since the plugin's skill already covers every client.

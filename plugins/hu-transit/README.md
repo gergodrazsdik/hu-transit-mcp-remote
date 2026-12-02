@@ -30,14 +30,14 @@ the same tools except `nearby_stops`.
    replaces it.
 3. Ask something like "When is the next M2 from Deák Ferenc tér?"
 
-In Claude Code, install it with:
+In Claude Code, the plugin installed in claude.ai syncs in and uses the connector you connected
+there, which reaches the server from Anthropic's addresses, so it works from any machine. Installing
+it in Claude Code alone hasn't been tried; Claude Code might then connect from your own machine,
+which the server's allowlist refuses:
 
 ```text
 /plugin install hu-transit --marketplace gergodrazsdik/hu-transit-mcp-remote
 ```
-
-There the plugin's server can't connect: the server only accepts requests from Anthropic's
-addresses. Turn it off with `/mcp` and keep a local server; the skill still applies.
 
 ## Updates
 

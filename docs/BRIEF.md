@@ -95,6 +95,10 @@ Other results from that session:
 - Verified 2026-12-02 (after phase 7): `nearby_stops` works against the live API, on mobile too
   (position from the device, nearest stop, then its departures), and Claude in Chrome uses the
   plugin's connector. That closes the verify list.
+- 2026-12-02: hu-transit-mcp-box is archived (maintainer). Claude Code uses the remote server too,
+  through the plugin's connector, with no allowlist rule for this machine: the account's connector
+  reaches the server from Anthropic's addresses. So Claude Desktop, claude.ai, mobile, Claude in
+  Chrome and Claude Code all use this server, and `just allow-my-ip` is only for `curl` tests.
 
 ## Goal
 
@@ -496,6 +500,7 @@ The skill teaches what the tool descriptions don't: stop names are Hungarian (ac
 for MÁV between cities, `service_alerts` for disruptions), how to present results briefly (line,
 direction, minutes until departure, delay), and to check alerts when a line looks wrong. Tool names
 are the same in the local box, so the skill also helps in Claude Code with the local server.
+(Since 2026-12-02 the box is archived and Claude Code uses the remote server, see the status.)
 
 Install: claude.ai **Customize > Plugins > Add marketplace** with this repository's URL, then
 connect the bundled connector on the plugin's **Connectors** tab and sign in with Microsoft.
@@ -506,9 +511,9 @@ tab lets you enter your own OAuth client ID (Entra has no DCR or CIMD). If not, 
 by URL under **Customize > Connectors** with the client ID, keep the same URL in `.mcp.json` so
 Claude shows one set of tools, and say so in the plugin's README.
 
-Known trade-off: the plugin syncs into Claude Code, which connects from this machine and is blocked
-by the allowlist. Disable the plugin's server there (`/mcp`) and keep the local `hu-transit` server;
-the skill still applies.
+Known trade-off (didn't happen, 2026-12-02): the plugin syncs into Claude Code, which was expected
+to connect from this machine and be blocked by the allowlist. It isn't: Claude Code uses the
+account's connector, which reaches the server from Anthropic's addresses.
 
 ## Repository, licence and credit
 

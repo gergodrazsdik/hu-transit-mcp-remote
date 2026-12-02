@@ -2,9 +2,9 @@
 
 A remote MCP server (Streamable HTTP) on Azure Container Apps for Budapest and Hungarian public
 transport (BKK, MÁV, Volánbusz), from the official BKK FUTÁR API, so Claude on the web, in the
-desktop and mobile apps and in Claude in Chrome can answer "when is the next tram", "how do I get
-to Keleti" or "which trains go to Debrecen tomorrow". A Claude plugin in this repository bundles the
-connector with a skill.
+desktop and mobile apps, in Claude in Chrome and in Claude Code can answer "when is the next tram",
+"how do I get to Keleti" or "which trains go to Debrecen tomorrow". A Claude plugin in this
+repository bundles the connector with a skill.
 
 It's a personal deployment: sign-in accepts only its maintainer's account. The design and its
 decisions are in [docs/BRIEF.md](docs/BRIEF.md) and the [decision records](docs/adr/README.md).
@@ -88,7 +88,7 @@ approval in the `plan` environment), and merging to `main` applies them and depl
 | --- | --- |
 | `just bkk-key` | Stores the BKK key from `pass` as a new Key Vault version and restarts the app |
 | `just disable`, `just enable` | Kill switch: deactivates the app's revisions (nothing serves or wakes), and back. A deploy or an app change in `infra-apply` makes a new, active revision |
-| `just allow-my-ip`, `just deny-my-ip` | Lets this machine through the allowlist for testing, and back |
+| `just allow-my-ip`, `just deny-my-ip` | Lets this machine through the allowlist for `curl` tests, and back (Claude Code doesn't need it: it reaches the server through the account's connector) |
 | `just client-id` | Prints the app registration's client ID, for the connector |
 | `just release` | Tags the plugin's version on `main`; the `plugin-release` workflow attaches the zip |
 | `just github-settings-check` | Reports differences from the repository settings and ruleset |
