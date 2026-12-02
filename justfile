@@ -345,6 +345,11 @@ restart:
     az containerapp revision restart --resource-group rg-hutransit-prod --name ca-hutransit --revision "$revision" --only-show-errors --output none
     echo "Restarted $revision."
 
+# Print the app registration's client ID, for the connector's custom OAuth settings (maintainer; needs `az login`)
+[group('maintainer')]
+client-id:
+    @az ad app list --display-name hu-transit-mcp --query "[0].appId" --output tsv
+
 # Print the app's generated hostname (maintainer; needs `az login`)
 [group('maintainer')]
 url:

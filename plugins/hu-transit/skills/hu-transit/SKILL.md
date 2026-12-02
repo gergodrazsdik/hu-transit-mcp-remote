@@ -33,6 +33,15 @@ up), check `service_alerts` for that line before answering.
 - Use ids from `find_stop`; never invent one. If the user names a line, pass it as `line` to
   `departures` instead of filtering the answer yourself.
 
+## Starting point
+
+When a question needs a starting point and the user gave none ("how do I get to Keleti?", "when
+is the next tram?"), use their current location: if a location tool or skill is available (as in
+the mobile apps), get the position and pass it to `plan_trip` as `lat,lon`. Don't take a home or
+usual stop from memory instead, unless the user asks for it. With no location available, ask
+where they're starting from. The tools can't list the stops near a position: for "the next tram
+near me", ask which stop, or use `plan_trip` from the position to the destination.
+
 ## Times
 
 All times are Budapest local time (CET or CEST), whatever the user's own time zone. Pass a time
