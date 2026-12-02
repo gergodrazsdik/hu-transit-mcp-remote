@@ -71,6 +71,9 @@ Other results from that session:
   both: 11, 11 s; identity only: 12, 12, 7 s; neither: 12, 3, 3 s and 13, 12 s), so it's Azure's.
   A readiness probe every second saves about 3 s, which doesn't get a cold start under Claude's
   limit, so the probes stay and the warm hours are the fix.
+- 2026-12-02, after phase 6: `main` is protected from here on (ruleset in `.github/rulesets/`,
+  `just github-settings`): pull requests only, squash merges, signed commits, the four checks
+  required. Squash because GitHub signs the squash commit.
 - Still to verify: the own OAuth client on a plugin's bundled connector, Claude in Chrome and
   mobile.
 

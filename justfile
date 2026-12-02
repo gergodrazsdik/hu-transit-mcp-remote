@@ -356,3 +356,13 @@ deny-my-ip:
     az containerapp ingress access-restriction remove --resource-group rg-hutransit-prod --name ca-hutransit \
       --rule-name maintainer --only-show-errors --output none
     @echo "Removed the maintainer rule."
+
+# Apply the merge settings and the rulesets in .github/rulesets/ (maintainer; needs a repo admin gh login)
+[group('maintainer')]
+github-settings repo="gergodrazsdik/hu-transit-mcp-remote":
+    scripts/github-settings.sh {{ repo }}
+
+# Read the merge settings and rulesets back and report differences
+[group('maintainer')]
+github-settings-check repo="gergodrazsdik/hu-transit-mcp-remote":
+    scripts/github-settings.sh --check {{ repo }}

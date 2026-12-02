@@ -17,6 +17,10 @@ ADR is current.
   `pass` by a recipe the maintainer runs). Never read the real key; tests use a dummy key.
 - Deployment values (subscription, tenant, object IDs) are GitHub secrets and variables, never
   committed. The public domain `hu-transit.mcp.gergodrazsdik.com` may appear in docs and the plugin.
+- `main` is protected (`.github/rulesets/main.json`, applied with `just github-settings`): every
+  change goes through a pull request from a branch, squash-merged, with signed commits. The PR
+  title becomes the commit subject, so it's a Conventional Commit. Required checks: `lint`,
+  `infra-static`, `build`, `infra-plan`; each reports on every pull request.
 - DNS records live in dg-dns, never in this project (ADR 0002). dg-dns reads this app's custom
   domain records from its live resources, as it does Weesite's; say exactly what it needs and the
   maintainer changes dg-dns.

@@ -7,14 +7,12 @@ name: infra-plan
 # can sign in as the plan identity only there. Approve it after reading the pull request, its
 # workflow and script changes included; they run with that identity.
 
+#
+# It runs on every pull request, because `infra-plan` is a required check: the `changes` job
+# decides whether there's anything to plan, and the `infra-plan` job reports the outcome either way.
+
 on:
   pull_request:
-    paths:
-      - "infra/app/**"
-      - "scripts/infra-plan.sh"
-      - "scripts/plan-summary.sh"
-      - ".github/actions/setup-infra-tools/**"
-      - ".github/workflows/infra-plan.yml"
 
 permissions: {}
 
@@ -27,10 +25,46 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    name: changes
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      run: ${{ steps.decide.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the diff against the base
+          persist-credentials: false
+      - name: Decide whether to plan
+        id: decide
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # Forks get no secrets; a repository without a bootstrap has nothing to plan against.
+          SAME_REPO: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+          BOOTSTRAPPED: ${{ vars.TF_STATE_STORAGE_ACCOUNT != '' }}
+        run: |
+          paths='^(infra/app/|scripts/infra-plan\.sh$|scripts/plan-summary\.sh$|\.github/actions/setup-infra-tools/|\.github/workflows/infra-plan\.yml$)'
+          if [ "$SAME_REPO" != true ]; then
+            reason="A pull request from a fork gets no credentials, so no plan."
+          elif [ "$BOOTSTRAPPED" != true ]; then
+            reason="No bootstrap yet (no TF_STATE_* variables), so no plan."
+          elif ! git diff --name-only "$BASE_SHA...$HEAD_SHA" | grep -Eq "$paths"; then
+            reason="Nothing a plan reads changed (infra/app, the plan scripts, the tools), so no plan."
+          else
+            reason="Infrastructure changes: the plan waits for approval in the \`plan\` environment. Approve it after reading this pull request, workflows and scripts included."
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "$reason" >> "$GITHUB_STEP_SUMMARY"
+          echo "$reason"
+
   plan:
     name: plan
-    # Forks get no secrets; a repository without a bootstrap has nothing to plan against.
-    if: github.event.pull_request.head.repo.full_name == github.repository && vars.TF_STATE_STORAGE_ACCOUNT != ''
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     environment: plan
@@ -62,3 +96,22 @@ jobs:
         run: |
           scripts/infra-plan.sh "$RUNNER_TEMP/plan"
           cat "$RUNNER_TEMP/plan/prod.summary.md" >> "$GITHUB_STEP_SUMMARY"
+
+  # The required check: passes when the plan passed or had nothing to do.
+  infra-plan:
+    name: infra-plan
+    needs: [changes, plan]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Check the outcome
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          PLAN: ${{ needs.plan.result }}
+        run: |
+          echo "changes: $CHANGES, plan: $PLAN"
+          if [ "$CHANGES" != success ] || { [ "$PLAN" != success ] && [ "$PLAN" != skipped ]; }; then
+            exit 1
+          fi
