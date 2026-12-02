@@ -49,3 +49,10 @@ Chosen option: 1, as the maintainer chose (2026-11-30).
   do only around issuance and renewal.
 - The brief's check that denied requests don't wake a scaled-to-zero app stays: no docs say either
   way.
+
+## Amendment (2026-12-02): the lists live in the code
+
+The two lists are `infra/app` variables with defaults in `variables.tf` (`anthropic_cidrs`,
+`certificate_validation_ips`), not GitHub variables: they're public, and a change goes through a
+commit and `infra-apply` like any other. The renewal check in the weekly `drift` workflow is still
+to come (phase 8).

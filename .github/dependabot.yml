@@ -50,6 +50,7 @@ updates:
   - package-ecosystem: opentofu
     directories:
       - /infra/bootstrap
+      - /infra/app
     schedule:
       interval: weekly
     cooldown:

@@ -1,0 +1,108 @@
+---
+name: infra-apply
+
+# Applies infra/app from the default branch: the read-only plan identity plans (summary in the job
+# summary, the encrypted saved plan as an artifact), then the apply job, in the prod environment
+# after the reviewer's approval, applies that saved plan with the apply identity. Runs on pushes
+# that change the infrastructure, and by hand (after changing CUSTOM_DOMAIN, for example).
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "infra/app/**"
+      - "scripts/infra-plan.sh"
+      - "scripts/infra-apply.sh"
+      - "scripts/plan-summary.sh"
+      - ".github/actions/setup-infra-tools/**"
+      - ".github/workflows/infra-apply.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+# One apply at a time, never cancelled halfway.
+concurrency:
+  group: infra-apply
+  cancel-in-progress: false
+
+env:
+  ARM_USE_OIDC: "true"
+  ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+  ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+  TF_IN_AUTOMATION: "true"
+  TF_VAR_use_oidc: "true"
+  TF_VAR_state_resource_group: ${{ vars.TF_STATE_RESOURCE_GROUP }}
+  TF_VAR_state_storage_account: ${{ vars.TF_STATE_STORAGE_ACCOUNT }}
+  TF_VAR_state_key_vault_uri: ${{ vars.TF_STATE_KEY_VAULT_URI }}
+  TF_VAR_image: ghcr.io/${{ github.repository_owner }}/hu-transit-mcp:main
+  TF_VAR_mcp_hostname: ${{ vars.MCP_HOSTNAME }}
+  TF_VAR_custom_domain: ${{ vars.CUSTOM_DOMAIN == 'true' }}
+  TF_VAR_entra_tenant_id: ${{ secrets.AZURE_TENANT_ID }}
+  TF_VAR_entra_client_id: ${{ secrets.ENTRA_CLIENT_ID }}
+  TF_VAR_allowed_oids: ${{ secrets.ALLOWED_OIDS }}
+
+jobs:
+  plan:
+    name: plan
+    if: vars.TF_STATE_STORAGE_ACCOUNT != '' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      id-token: write # OIDC token for the plan identity
+    outputs:
+      state: ${{ steps.plan.outputs.state }} # present, or missing before the first apply
+      changes: ${{ steps.plan.outputs.changes }}
+    env:
+      ARM_CLIENT_ID: ${{ secrets.AZURE_PLAN_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-infra-tools
+      - name: Plan
+        id: plan
+        run: |
+          scripts/infra-plan.sh "$RUNNER_TEMP/plan" | tee -a "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/plan/prod.summary.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Keep the saved plan (encrypted)
+        if: steps.plan.outputs.state == 'present'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan/prod.tfplan
+          if-no-files-found: error
+          retention-days: 1
+
+  apply:
+    name: apply
+    needs: plan
+    if: needs.plan.outputs.state == 'missing' || needs.plan.outputs.changes != '0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: prod
+    permissions:
+      contents: read
+      id-token: write # OIDC token for the apply identity
+    env:
+      ARM_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-infra-tools
+      # The saved plan, which the apply must use: a failed download fails the job. Only a first run,
+      # without state, has none and plans here with the lock.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        if: needs.plan.outputs.state == 'present'
+        with:
+          name: plan
+          path: ${{ runner.temp }}/plan
+      - name: Apply
+        env:
+          STATE: ${{ needs.plan.outputs.state }}
+        run: scripts/infra-apply.sh "$RUNNER_TEMP/plan" "$STATE" | tee -a "$GITHUB_STEP_SUMMARY"

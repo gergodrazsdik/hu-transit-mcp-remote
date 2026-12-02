@@ -306,3 +306,53 @@ _bootstrap command:
     if [ -z "${GITHUB_TOKEN:-}" ]; then GITHUB_TOKEN=$(gh auth token); export GITHUB_TOKEN; fi
     tofu init -input=false -lockfile=readonly
     tofu {{ command }} -input=false
+
+# Store the BKK key from pass in the app's Key Vault as a new version, then restart (maintainer; needs `az login`)
+[group('maintainer')]
+bkk-key entry="bkk/futar-api-key":
+    #!/usr/bin/env bash
+    set -euo pipefail
+    vault=$(az keyvault list --resource-group rg-hutransit-prod --query "[0].name" --output tsv)
+    if [ -z "$vault" ]; then
+      echo "error: no Key Vault in rg-hutransit-prod yet: infra-apply creates it" >&2
+      exit 1
+    fi
+    # Straight from pass to the vault, never on a command line; pass adds a newline, the key has none.
+    pass show "{{ entry }}" | head -n 1 | tr -d '\n' |
+      az keyvault secret set --vault-name "$vault" --name bkk-api-key --file /dev/stdin \
+        --encoding utf-8 --content-type text/plain --only-show-errors --output none
+    echo "Stored {{ entry }} as a new version of bkk-api-key in $vault."
+    just restart
+
+# Restart the app's revision, so it reads its Key Vault secret again (maintainer; needs `az login`)
+[group('maintainer')]
+restart:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    revision=$(az containerapp show --resource-group rg-hutransit-prod --name ca-hutransit --query properties.latestRevisionName --output tsv)
+    az containerapp revision restart --resource-group rg-hutransit-prod --name ca-hutransit --revision "$revision" --only-show-errors --output none
+    echo "Restarted $revision."
+
+# Print the app's generated hostname (maintainer; needs `az login`)
+[group('maintainer')]
+url:
+    @echo "https://$(az containerapp show --resource-group rg-hutransit-prod --name ca-hutransit --query properties.configuration.ingress.fqdn --output tsv)"
+
+# Let this machine's public IP through the allowlist, for testing (maintainer; drift until `just deny-my-ip` or the next infra-apply)
+[group('maintainer')]
+allow-my-ip:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ip=$(dig +short myip.opendns.com @resolver1.opendns.com)
+    [[ $ip =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "error: couldn't find this machine's public IPv4 address" >&2; exit 1; }
+    az containerapp ingress access-restriction set --resource-group rg-hutransit-prod --name ca-hutransit \
+      --rule-name maintainer --ip-address "$ip/32" --action Allow \
+      --description "Maintainer testing (just allow-my-ip)" --only-show-errors --output none
+    echo "Allowed $ip. Remove it with just deny-my-ip when done."
+
+# Remove the rule `just allow-my-ip` added (maintainer)
+[group('maintainer')]
+deny-my-ip:
+    az containerapp ingress access-restriction remove --resource-group rg-hutransit-prod --name ca-hutransit \
+      --rule-name maintainer --only-show-errors --output none
+    @echo "Removed the maintainer rule."

@@ -1,0 +1,64 @@
+---
+name: infra-plan
+
+# Plans infra/app on same-repository pull requests with the read-only plan identity, and posts change
+# counts and resource addresses to the job summary, never the plan itself (the repository is
+# public). The plan job runs in the `plan` environment and waits for the reviewer: a pull request
+# can sign in as the plan identity only there. Approve it after reading the pull request, its
+# workflow and script changes included; they run with that identity.
+
+on:
+  pull_request:
+    paths:
+      - "infra/app/**"
+      - "scripts/infra-plan.sh"
+      - "scripts/plan-summary.sh"
+      - ".github/actions/setup-infra-tools/**"
+      - ".github/workflows/infra-plan.yml"
+
+permissions: {}
+
+defaults:
+  run:
+    shell: bash
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plan:
+    name: plan
+    # Forks get no secrets; a repository without a bootstrap has nothing to plan against.
+    if: github.event.pull_request.head.repo.full_name == github.repository && vars.TF_STATE_STORAGE_ACCOUNT != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    environment: plan
+    permissions:
+      contents: read
+      id-token: write # OIDC token for the plan identity
+    env:
+      ARM_USE_OIDC: "true"
+      ARM_CLIENT_ID: ${{ secrets.AZURE_PLAN_CLIENT_ID }}
+      ARM_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+      ARM_SUBSCRIPTION_ID: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      TF_IN_AUTOMATION: "true"
+      TF_VAR_use_oidc: "true"
+      TF_VAR_state_resource_group: ${{ vars.TF_STATE_RESOURCE_GROUP }}
+      TF_VAR_state_storage_account: ${{ vars.TF_STATE_STORAGE_ACCOUNT }}
+      TF_VAR_state_key_vault_uri: ${{ vars.TF_STATE_KEY_VAULT_URI }}
+      TF_VAR_image: ghcr.io/${{ github.repository_owner }}/hu-transit-mcp:main
+      TF_VAR_mcp_hostname: ${{ vars.MCP_HOSTNAME }}
+      TF_VAR_custom_domain: ${{ vars.CUSTOM_DOMAIN == 'true' }}
+      TF_VAR_entra_tenant_id: ${{ secrets.AZURE_TENANT_ID }}
+      TF_VAR_entra_client_id: ${{ secrets.ENTRA_CLIENT_ID }}
+      TF_VAR_allowed_oids: ${{ secrets.ALLOWED_OIDS }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: $/.github/actions/setup-infra-tools
+      - name: Plan
+        run: |
+          scripts/infra-plan.sh "$RUNNER_TEMP/plan"
+          cat "$RUNNER_TEMP/plan/prod.summary.md" >> "$GITHUB_STEP_SUMMARY"
