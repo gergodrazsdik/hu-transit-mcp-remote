@@ -88,7 +88,13 @@ Other results from that session:
   The skill and connector work on the web and on mobile. On mobile, with no starting point given,
   Claude took one from memory rather than the device's location; the skill now says to use a
   location tool when there is one, and otherwise to ask.
-- Still to verify: Claude in Chrome.
+- Seen 2026-12-02 (plugin 0.2.0, the first update): Claude Desktop's automatic sync hadn't picked
+  up the new version after a few minutes; **Check for updates** found it, **Update** installed it,
+  and the connector's tools needed a manual refresh to show `nearby_stops`. The plugin's README
+  says so.
+- Verified 2026-12-02 (after phase 7): `nearby_stops` works against the live API, on mobile too
+  (position from the device, nearest stop, then its departures), and Claude in Chrome uses the
+  plugin's connector. That closes the verify list.
 
 ## Goal
 
