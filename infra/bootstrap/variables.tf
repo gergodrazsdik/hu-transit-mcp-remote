@@ -73,9 +73,9 @@ variable "allowed_user_object_ids" {
 }
 
 variable "budget_amount" {
-  description = "Monthly budget of the app's resource group, in the subscription's billing currency."
+  description = "Monthly budget of the app's resource group, in the subscription's billing currency. The app costs about 4.30 a month with the warm hours (README), so 8 leaves room without a monthly 80% alert."
   type        = number
-  default     = 5
+  default     = 8
   nullable    = false
 }
 

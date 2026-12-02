@@ -81,6 +81,10 @@ Other results from that session:
   the latest) and the README with setup, costs and operations. The rate limits stay at 30 a minute
   per user, 60 in all and 500 a day. The upstream watch is dropped (maintainer): since the Go
   rewrite there's no pinned upstream code to compare.
+- Verified 2026-12-02 (phase 8): the first `drift` run passed (no drift, certificate fine). The kill
+  switch works: after `just disable` the only revision was inactive and stopped with 0 replicas,
+  the domain and the 14 allowlist rules stayed, and every request got `404` (before the
+  allowlist's `403`); `just enable` brought the same revision back.
 - Verified 2026-12-02 (phase 7): a plugin's bundled connector takes our own OAuth client: claude.ai
   asked to connect it on install, recognised that it needs sign-in, and offered the custom OAuth
   option with a client ID field (`just client-id` prints it). So the plugin replaces the custom

@@ -26,5 +26,5 @@ mcp_hostname = "hu-transit.mcp.example.com"
 # allowed_user_object_ids = []
 
 # Monthly budget of the app's resource group, and who gets the alerts.
-budget_amount         = 5
+budget_amount         = 8
 budget_contact_emails = ["owner@example.com"]
