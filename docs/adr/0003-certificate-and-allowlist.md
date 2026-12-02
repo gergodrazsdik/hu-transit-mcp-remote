@@ -55,4 +55,7 @@ Chosen option: 1, as the maintainer chose (2026-11-30).
 The two lists are `infra/app` variables with defaults in `variables.tf` (`anthropic_cidrs`,
 `certificate_validation_ips`), not GitHub variables: they're public, and a change goes through a
 commit and `infra-apply` like any other. The renewal check in the weekly `drift` workflow is still
-to come (phase 8).
+to come (phase 8). The managed certificate resource shows no expiry date through the API
+(`expirationDate` is empty), so the check reads `notAfter` from the certificate the domain serves.
+The runners aren't on the allowlist, but the TLS handshake is answered before the IP rules refuse
+the request.

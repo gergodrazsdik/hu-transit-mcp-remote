@@ -45,6 +45,10 @@ Other results from that session:
   app (it scaled to zero 97 s into the check, then 48 refused requests over two minutes left it at 0
   replicas for the next three minutes); refusals take 0.1-0.4 s. `polandcentral` had room for the
   environment.
+- Verified 2026-12-02 (phase 5): with DigiCert's addresses in the allowlist, the managed
+  certificate for `hu-transit.mcp.gergodrazsdik.com` was issued (GeoTrust TLS RSA CA G1, six
+  months) and bound in the same apply. The managed certificate resource has no expiry date in the
+  API, so the drift check reads it from the served certificate instead.
 - Still to verify: the cold start against the 10-second limit, a public client's code redemption,
   the own OAuth client on a plugin's bundled connector, Claude in Chrome and mobile.
 
