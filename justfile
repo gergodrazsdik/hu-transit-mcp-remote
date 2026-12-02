@@ -350,6 +350,31 @@ restart:
 client-id:
     @az ad app list --display-name hu-transit-mcp --query "[0].appId" --output tsv
 
+# Kill switch: deactivate the app's revisions, so nothing serves or wakes; ingress, allowlist and domain stay (maintainer; needs `az login`)
+[group('maintainer')]
+disable:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    revisions=$(az containerapp revision list --resource-group rg-hutransit-prod --name ca-hutransit \
+      --query "[?properties.active].name" --output tsv)
+    for revision in $revisions; do
+      az containerapp revision deactivate --resource-group rg-hutransit-prod --name ca-hutransit \
+        --revision "$revision" --only-show-errors --output none
+      echo "Deactivated $revision."
+    done
+    echo "The app is off. A deploy or an infra-apply that changes the app starts a new, active revision; just enable turns it back on."
+
+# Undo the kill switch: activate the latest revision (maintainer; needs `az login`)
+[group('maintainer')]
+enable:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    revision=$(az containerapp show --resource-group rg-hutransit-prod --name ca-hutransit \
+      --query properties.latestRevisionName --output tsv)
+    az containerapp revision activate --resource-group rg-hutransit-prod --name ca-hutransit \
+      --revision "$revision" --only-show-errors --output none
+    echo "Activated $revision."
+
 # Print the app's generated hostname (maintainer; needs `az login`)
 [group('maintainer')]
 url:

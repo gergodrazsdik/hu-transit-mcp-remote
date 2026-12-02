@@ -111,3 +111,9 @@ nearest first, with platforms merged into their station. It's for "the next tram
 mobile apps can give Claude the user's position, but the five upstream tools only take names. The
 other five keep upstream's names and parameters, so the skill still works with the local server;
 it says what to do there when `nearby_stops` is missing.
+
+## Amendment (2026-12-02): the box is archived
+
+hu-transit-mcp-box is archived (maintainer). Claude Code works with the remote server through the
+plugin's connector, from Anthropic's addresses like the other clients, so no client needs a local
+server and this repository gets no local install.
