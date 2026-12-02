@@ -396,3 +396,32 @@ plugin-zip:
     rm -f "$zip"
     (cd plugins && zip -r -X -q "$zip" hu-transit)
     echo "$zip"
+
+# Tag the plugin's version (plugins/hu-transit/.claude-plugin/plugin.json) on main and push the tag: the plugin-release workflow attaches the zip (maintainer; signs the tag)
+[group('maintainer')]
+release:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    version=$(jq -r .version plugins/hu-transit/.claude-plugin/plugin.json)
+    tag="plugin-v$version"
+    if [ "$(git branch --show-current)" != main ]; then
+      echo "error: switch to main first" >&2
+      exit 1
+    fi
+    if [ -n "$(git status --porcelain)" ]; then
+      echo "error: the working tree has changes" >&2
+      exit 1
+    fi
+    git fetch --quiet origin main --tags
+    if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+      echo "error: main isn't at origin/main; pull first" >&2
+      exit 1
+    fi
+    if git rev-parse --quiet --verify "refs/tags/$tag" >/dev/null; then
+      echo "error: $tag exists; raise the version in plugin.json (in a pull request) first" >&2
+      exit 1
+    fi
+    scripts/check-plugin.sh
+    git tag -s "$tag" -m "Plugin $version"
+    git push origin "$tag"
+    echo "Pushed $tag: the plugin-release workflow attaches the zip to its release."
