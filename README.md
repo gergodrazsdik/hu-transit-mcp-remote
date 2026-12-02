@@ -54,9 +54,9 @@ not counted.
 | Environment, managed certificate, GHCR image, Entra app registration | $0 |
 | **Total** | **about $4.30** |
 
-The resource group has a budget that mails at 80% spent and 100% forecast. Turning the warm hours
-off (`warm_hours = null`) brings the total under $1, at the price of a failed first call after a
-quiet spell.
+The resource group has a budget ($8 by default) that mails at 80% spent and 100% forecast.
+Turning the warm hours off (`warm_hours = null`) brings the total under $1, at the price of a
+failed first call after a quiet spell.
 
 ## Deploy your own
 
