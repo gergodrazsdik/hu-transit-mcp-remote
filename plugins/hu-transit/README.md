@@ -14,8 +14,9 @@ answer briefly.
 
 The connector signs in with Microsoft Entra ID and accepts only its maintainer's account: it's a
 personal deployment of [hu-transit-mcp-remote](https://github.com/gergodrazsdik/hu-transit-mcp-remote),
-which you can deploy for yourself. The skill works with any server that has the same tools, such
-as the local [hu-transit-mcp](https://github.com/kukshaus/hu-transit-mcp) this one is ported from.
+which you can deploy for yourself. The skill also works with the local
+[hu-transit-mcp](https://github.com/kukshaus/hu-transit-mcp) this one is ported from, which has
+the same tools except `nearby_stops`.
 
 ## Install
 

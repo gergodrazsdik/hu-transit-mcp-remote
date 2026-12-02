@@ -19,6 +19,7 @@ import (
 // data is the "data" part of a response: the endpoint's entry, and the objects it refers to.
 type data struct {
 	Entry         json.RawMessage `json:"entry"`
+	List          json.RawMessage `json:"list"`
 	References    references      `json:"references"`
 	LimitExceeded bool            `json:"limitExceeded"`
 }
@@ -179,9 +180,23 @@ type Stop struct {
 	Lines []string `json:"lines"`
 	Lat   *float64 `json:"lat,omitempty"`
 	Lon   *float64 `json:"lon,omitempty"`
+	// Distance is set by nearby_stops only.
+	Distance *int `json:"distance_m,omitempty" jsonschema:"straight-line distance from the position, in metres"`
 }
 
 func (s Stop) isStation() bool { return s.Kind == "station" }
+
+// stopKind is "station" for a station, else the stop's mode in lower case ("stop" if unknown).
+func stopKind(s stopRef) string {
+	switch {
+	case s.LocationType == 1:
+		return "station"
+	case s.Type == "":
+		return "stop"
+	default:
+		return strings.ToLower(s.Type)
+	}
+}
 
 // parseSearch reads a search.json response: stops in relevance order, stations first.
 func parseSearch(d *data) []Stop {
@@ -195,14 +210,8 @@ func parseSearch(d *data) []Stop {
 		if !ok {
 			continue
 		}
-		kind := strings.ToLower(s.Type)
-		if s.LocationType == 1 {
-			kind = "station"
-		} else if kind == "" {
-			kind = "stop"
-		}
 		out = append(out, Stop{
-			ID: id, Name: s.Name, Kind: kind, Lat: s.Lat, Lon: s.Lon,
+			ID: id, Name: s.Name, Kind: stopKind(s), Lat: s.Lat, Lon: s.Lon,
 			Lines: lineNames(s.RouteIDs, d.References.Routes),
 		})
 	}
@@ -471,3 +480,77 @@ func dateTime(sec int64) string {
 
 // serviceKey identifies one run of a trip: the trip and its service day.
 func serviceKey(st stopTime) string { return st.TripID + "@" + fmt.Sprint(st.ServiceDate) }
+
+// parseNearby reads a stops-for-location.json response around at: nearest first, with the
+// platforms of one station merged into the station (its id gives departures from all of them).
+func parseNearby(d *data, at Coord) []Stop {
+	var list []struct {
+		ID string `json:"id"`
+		stopRef
+		ParentStationID string `json:"parentStationId"`
+	}
+	if len(d.List) > 0 {
+		_ = json.Unmarshal(d.List, &list) // a malformed list reads as no stops
+	}
+	out := []Stop{}
+	routeIDs := [][]string{}
+	index := map[string]int{}
+	for _, s := range list {
+		stop := Stop{ID: s.ID, Name: s.Name, Kind: stopKind(s.stopRef), Lat: s.Lat, Lon: s.Lon,
+			Distance: metres(at, s.Lat, s.Lon)}
+		if s.ParentStationID != "" {
+			stop.ID, stop.Kind = s.ParentStationID, "station"
+			if p, ok := d.References.Stops[s.ParentStationID]; ok && p.Name != "" {
+				stop.Name = p.Name
+				if p.Lat != nil && p.Lon != nil {
+					stop.Lat, stop.Lon = p.Lat, p.Lon
+				}
+			}
+		}
+		if stop.ID == "" {
+			continue
+		}
+		if i, ok := index[stop.ID]; ok { // another platform of a station already listed
+			routeIDs[i] = append(routeIDs[i], s.RouteIDs...)
+			if stop.Distance != nil && (out[i].Distance == nil || *stop.Distance < *out[i].Distance) {
+				out[i].Distance = stop.Distance
+			}
+			continue
+		}
+		index[stop.ID] = len(out)
+		out = append(out, stop)
+		routeIDs = append(routeIDs, s.RouteIDs)
+	}
+	for i := range out {
+		out[i].Lines = lineNames(routeIDs[i], d.References.Routes)
+	}
+	// Stable: keeps the API's order for equal distances; unknown distances last.
+	slices.SortStableFunc(out, func(a, b Stop) int {
+		switch {
+		case a.Distance == nil || b.Distance == nil:
+			return cmp.Compare(boolInt(a.Distance == nil), boolInt(b.Distance == nil))
+		default:
+			return cmp.Compare(*a.Distance, *b.Distance)
+		}
+	})
+	return out
+}
+
+func boolInt(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// metres is the great-circle distance from at to (lat, lon), rounded; nil without a position.
+func metres(at Coord, lat, lon *float64) *int {
+	if lat == nil || lon == nil {
+		return nil
+	}
+	const earth = 6371000.0 // mean radius, metres
+	rad := math.Pi / 180
+	dLat, dLon := (*lat-at.Lat)*rad, (*lon-at.Lon)*rad
+	h := math.Pow(math.Sin(dLat/2), 2) + math.Cos(at.Lat*rad)*math.Cos(*lat*rad)*math.Pow(math.Sin(dLon/2), 2)
+	return new(int(math.Round(2 * earth * math.Asin(math.Sqrt(h)))))
+}

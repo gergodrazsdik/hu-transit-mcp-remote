@@ -2,7 +2,7 @@
 # Smoke tests against a running server.
 # Usage: scripts/smoke.sh tools <base-url>
 #          A server without sign-in (AUTH_DISABLED=true) and a dummy key: initialize,
-#          tools/list (five tools), and find_stop reaching the real FUTÁR API, which refuses
+#          tools/list (six tools), and find_stop reaching the real FUTÁR API, which refuses
 #          the dummy key.
 #        scripts/smoke.sh auth <base-url> <resource-url>
 #          A server with sign-in: /healthz, the protected resource metadata at both paths,
@@ -30,7 +30,7 @@ case $mode in
     if [ "$(jq -r '.result.serverInfo.name' <<<"$init")" = hu-transit ]; then ok initialize; else bad "initialize: $init"; fi
 
     tools=$(rpc tools/list '{}' | jq -r '[.result.tools[].name] | sort | join(",")')
-    if [ "$tools" = departures,find_stop,plan_trip,service_alerts,train_connections ]; then
+    if [ "$tools" = departures,find_stop,nearby_stops,plan_trip,service_alerts,train_connections ]; then
       ok "tools/list: $tools"
     else
       bad "tools/list: $tools"

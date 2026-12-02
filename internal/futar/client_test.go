@@ -158,3 +158,23 @@ func TestTrainConnectionsReadsBoardsConcurrently(t *testing.T) {
 		t.Error("bad from_time accepted")
 	}
 }
+
+func TestStopsNearSendsThePositionAndLimits(t *testing.T) {
+	c, last := fakeAPI(t, func(w http.ResponseWriter, _ *http.Request) {
+		writeJSON(w, map[string]any{"code": 200, "data": map[string]any{
+			"list": []map[string]any{
+				{"id": "BKK_1", "name": "A", "lat": 47.5, "lon": 19.05},
+				{"id": "BKK_2", "name": "B", "lat": 47.51, "lon": 19.05},
+			},
+		}})
+	})
+	stops, err := c.StopsNear(context.Background(), Coord{47.5, 19.05}, 250, 1)
+	if err != nil || len(stops) != 1 || stops[0].ID != "BKK_1" {
+		t.Fatalf("stops: %+v %v", stops, err)
+	}
+	q := last.URL.Query()
+	if !strings.HasSuffix(last.URL.Path, "/stops-for-location.json") || q.Get("lat") != "47.500000" ||
+		q.Get("lon") != "19.050000" || q.Get("radius") != "250" {
+		t.Errorf("request: %s", last.URL)
+	}
+}

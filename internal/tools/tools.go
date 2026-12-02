@@ -1,6 +1,6 @@
-// Package tools defines the MCP tools over the FUTÁR client: the same five tools, names and
-// parameters as hu-transit-mcp's server.py (https://github.com/kukshaus/hu-transit-mcp,
-// Copyright (c) 2026 Sergej Kukshausen, MIT License; see NOTICE), with descriptions that carry
+// Package tools defines the MCP tools over the FUTÁR client: the five tools, names and parameters
+// of hu-transit-mcp's server.py (https://github.com/kukshaus/hu-transit-mcp, Copyright (c) 2026
+// Sergej Kukshausen, MIT License; see NOTICE), plus nearby_stops, with descriptions that carry
 // what claude.ai would otherwise miss (it ignores the server's instructions).
 package tools
 
@@ -23,8 +23,9 @@ import (
 // Instructions is the server's instructions field (Claude Code reads it; claude.ai doesn't).
 const Instructions = "Live public transport data for Budapest and around from the official BKK FUTÁR API: " +
 	"BKK metro, tram, bus, trolleybus and HÉV, MÁV trains nationwide (including long-distance and " +
-	"international) and Volánbusz. Stop search, live departures with delays, trip planning, day " +
-	"timetables between stations and service alerts. Read-only. Times are Budapest local time. " +
+	"international) and Volánbusz. Stop search by name or near a position, live departures with " +
+	"delays, trip planning, day timetables between stations and service alerts. Read-only. Times " +
+	"are Budapest local time. " +
 	"Stop names are Hungarian (e.g. 'Deák Ferenc tér', 'Keleti pályaudvar', 'Budapest-Nyugati')."
 
 // Guard runs before every tool call; an error refuses the call with its message.
@@ -43,6 +44,16 @@ func Register(server *mcp.Server, client *futar.Client, guard Guard, log *slog.L
 			"of the name works ('Deák', 'Keleti'). Use the returned id with departures when a name is ambiguous.",
 		Annotations: readOnly,
 	}, schema[FindStopIn](limits{"limit": {1, 30, 10}}), t.findStop)
+
+	add(t, server, &mcp.Tool{
+		Name:  "nearby_stops",
+		Title: "Stops near a position",
+		Description: "Stops and stations near a position ('lat,lon', such as the user's current location), " +
+			"nearest first, with their lines and straight-line distance in metres. A station groups its " +
+			"platforms: use its id with departures for 'the next tram near me', or plan_trip from the " +
+			"position for a route.",
+		Annotations: readOnly,
+	}, schema[NearbyStopsIn](limits{"radius": {50, 1000, 300}, "limit": {1, 30, 10}}), t.nearbyStops)
 
 	add(t, server, &mcp.Tool{
 		Name:  "departures",
@@ -184,6 +195,29 @@ func (t *toolset) findStop(ctx context.Context, in FindStopIn) (FindStopOut, err
 	}
 	stops, err := t.client.SearchStops(ctx, in.Query, min(max(orDefault(in.Limit, 10), 1), 30))
 	return FindStopOut{Count: len(stops), Stops: stops}, err
+}
+
+// NearbyStopsIn is nearby_stops' input.
+type NearbyStopsIn struct {
+	Location string `json:"location" jsonschema:"Position as 'lat,lon', e.g. '47.4979,19.0402'"`
+	Radius   int    `json:"radius,omitempty" jsonschema:"Search radius in metres"`
+	Limit    int    `json:"limit,omitempty" jsonschema:"Most results to return"`
+}
+
+// NearbyStopsOut is nearby_stops' result.
+type NearbyStopsOut struct {
+	Count int          `json:"count"`
+	Stops []futar.Stop `json:"stops"`
+}
+
+func (t *toolset) nearbyStops(ctx context.Context, in NearbyStopsIn) (NearbyStopsOut, error) {
+	at, ok := futar.ParseCoord(in.Location)
+	if !ok {
+		return NearbyStopsOut{}, userErrorf("location must look like '47.4979,19.0402' (latitude,longitude).")
+	}
+	stops, err := t.client.StopsNear(ctx, at, min(max(orDefault(in.Radius, 300), 50), 1000),
+		min(max(orDefault(in.Limit, 10), 1), 30))
+	return NearbyStopsOut{Count: len(stops), Stops: stops}, err
 }
 
 // DeparturesIn is departures' input.

@@ -103,3 +103,11 @@ What the implementation settled, where the table above left it open or differs:
   list in `{count, stops}`. A plan's merged walks now add their metres (upstream kept the first).
 - **Image:** 13.8 MB, UID 65532, `LICENSE` and `NOTICE` under `/licenses`; container start to a
   healthy `/healthz` in about 0.4 s locally, `podman run` included (`just startup`).
+
+## Amendment (2026-12-02): a sixth tool
+
+`nearby_stops` lists the stops and stations near a position (FUTÁR's `stops-for-location`),
+nearest first, with platforms merged into their station. It's for "the next tram near me": the
+mobile apps can give Claude the user's position, but the five upstream tools only take names. The
+other five keep upstream's names and parameters, so the skill still works with the local server;
+it says what to do there when `nearby_stops` is missing.

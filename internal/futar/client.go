@@ -150,6 +150,21 @@ func failureKind(err error) string {
 	}
 }
 
+// StopsNear returns the stops and stations within radius metres of at, nearest first, at most
+// limit. Platforms of one station come back as the station. Not cached: positions rarely repeat.
+func (c *Client) StopsNear(ctx context.Context, at Coord, radius, limit int) ([]Stop, error) {
+	d, err := c.get(ctx, "stops-for-location.json", url.Values{
+		"lat":    {strconv.FormatFloat(at.Lat, 'f', 6, 64)},
+		"lon":    {strconv.FormatFloat(at.Lon, 'f', 6, 64)},
+		"radius": {strconv.Itoa(radius)},
+	})
+	if err != nil {
+		return nil, err
+	}
+	stops := parseNearby(d, at)
+	return stops[:min(limit, len(stops))], nil
+}
+
 // SearchStops returns stops and stations matching query, stations first.
 func (c *Client) SearchStops(ctx context.Context, query string, limit int) ([]Stop, error) {
 	key := strings.ToLower(strings.TrimSpace(query))
