@@ -63,9 +63,15 @@ Other results from that session:
   the container was up 16 s after the trigger, ready about 20 s after, and the chat had already
   given up; its own reconnect a minute later worked. So the app keeps one replica during the day
   (`warm_hours`, 07:00-23:00 Budapest time, KEDA cron rule) and scales to zero at night.
-- Still to verify: what the 11 s between the image pull and the container start is (the Key Vault
-  reference or the identity, and whether the app can do without it), the own OAuth client on a
-  plugin's bundled connector, Claude in Chrome and mobile.
+- Verified 2026-12-02 (phase 6, cold start test): four throwaway apps in the same environment, each
+  woken from zero three times: with the identity and the Key Vault reference (as prod), with the
+  identity and a plain secret, with neither, and with neither plus a readiness probe every second.
+  `/healthz` answered after 11-27 s in every variant. The wait between the image pull and the
+  container start was 3 s or 11-12 s in each variant, so it's Azure's, not the Key Vault
+  reference's or the identity's. A readiness probe every second saves about 3 s, which doesn't get
+  a cold start under Claude's limit, so the probes stay and the warm hours are the fix.
+- Still to verify: the own OAuth client on a plugin's bundled connector, Claude in Chrome and
+  mobile.
 
 ## Goal
 
