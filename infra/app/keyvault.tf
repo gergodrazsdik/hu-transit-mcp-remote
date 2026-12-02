@@ -39,8 +39,10 @@ resource "azapi_resource" "bkk_key" {
     }
   }
 
+  # Created once, never updated: any update sends the placeholder again, overwriting the real key
+  # (`az keyvault secret set --file` adds a `file-encoding` tag, and removing it was such an update).
   lifecycle {
-    ignore_changes = [body]
+    ignore_changes = all
   }
 }
 

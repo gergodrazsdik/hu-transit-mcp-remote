@@ -7,7 +7,7 @@ the identities come from [infra/bootstrap](../bootstrap/README.md).
 | File | Resources |
 | --- | --- |
 | `main.tf` | Container Apps environment `cae-hutransit-prod` (consumption only), the app's managed identity `id-hutransit-app`, an optional Log Analytics workspace (`logs`, off by default) |
-| `keyvault.tf` | Key Vault `kv-hutransit-prod-<hash>` (RBAC, purge protection) with the secret `bkk-api-key`: a placeholder made through the management plane; `just bkk-key` stores the real key, so no state or plan holds it. The app's identity reads it (Key Vault Secrets User) |
+| `keyvault.tf` | Key Vault `kv-hutransit-prod-<hash>` (RBAC, purge protection) with the secret `bkk-api-key`: a placeholder made through the management plane and never updated after that (any update would send the placeholder again); `just bkk-key` stores the real key, so no state or plan holds it. The app's identity reads it (Key Vault Secrets User) |
 | `containerapp.tf` | Container App `ca-hutransit`: 0 to 1 replica of 0.25 vCPU and 0.5 GiB, a 120-second cool-down, probes on `/healthz`, the BKK key as a Key Vault reference, ingress only from Anthropic's ranges and DigiCert's validation addresses ([ADR 0003](../../docs/adr/0003-certificate-and-allowlist.md)). The image is ignored after creation: the `image` workflow deploys by digest |
 | `domain.tf` | With `custom_domain`: the hostname, a managed certificate (CNAME validation) and its binding ([ADR 0002](../../docs/adr/0002-dns-in-the-dns-repository.md)) |
 
