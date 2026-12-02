@@ -168,6 +168,17 @@ func TestToolCallsAreRateLimited(t *testing.T) {
 	}
 }
 
+func TestNoListChangedNotifications(t *testing.T) {
+	h := NewHandler(Config{Client: fakeFutar(t)})
+	_, body := rpc(t, h, "", "initialize", map[string]any{"protocolVersion": "2025-06-18",
+		"capabilities": map[string]any{}, "clientInfo": map[string]any{"name": "test", "version": "1"}})
+	caps := body["result"].(map[string]any)["capabilities"].(map[string]any)
+	toolCaps, ok := caps["tools"].(map[string]any)
+	if !ok || toolCaps["listChanged"] == true {
+		t.Errorf("tools capability: %v", caps)
+	}
+}
+
 func TestInputErrorsAreShown(t *testing.T) {
 	h := NewHandler(Config{Client: fakeFutar(t)})
 	_, body := rpc(t, h, "", "tools/call", call("departures", map[string]any{"stop": "BKK_X", "start": "tomorrow"}))

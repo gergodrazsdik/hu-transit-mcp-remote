@@ -39,8 +39,8 @@ Other results from that session:
 - Dependabot's docker ecosystem reads `Containerfile` (dependabot-core #11141), so it can keep the
   base image digests current.
 - Claude's docs list Entra among providers that serve only `/.well-known/openid-configuration`, and
-  say the metadata should advertise `code_challenge_methods_supported`. Whether Claude accepts
-  Entra's metadata without it is still the sign-in spike's main question.
+  say the metadata should advertise `code_challenge_methods_supported`. Answered in phase 6 below:
+  Claude accepts Entra's metadata as it is.
 - Verified 2026-12-02 (phase 4): requests the IP allowlist refuses don't wake a scaled-to-zero
   app (it scaled to zero 97 s into the check, then 48 refused requests over two minutes left it at 0
   replicas for the next three minutes); refusals take 0.1-0.4 s. `polandcentral` had room for the
@@ -49,8 +49,17 @@ Other results from that session:
   certificate for `hu-transit.mcp.gergodrazsdik.com` was issued (GeoTrust TLS RSA CA G1, six
   months) and bound in the same apply. The managed certificate resource has no expiry date in the
   API, so the drift check reads it from the served certificate instead.
-- Still to verify: the cold start against the 10-second limit, a public client's code redemption,
-  the own OAuth client on a plugin's bundled connector, Claude in Chrome and mobile.
+- Verified 2026-12-02 (phase 6): a custom connector in claude.ai with the app registration's client
+  ID and no secret signs in through Entra (public client, PKCE, Entra's own metadata, no shim) and
+  calls the tools. A cold start takes about 20 s from the first request (image pull 3 s, then about
+  11 s before the container is created, then the probes), over the 10 s Claude gives discovery.
+  Both Connects started from zero: the first never fetched the protected resource metadata and
+  sent the browser to `/authorize` on our origin; the second fetched it and signed in. Whether
+  the cold start caused the first failure, and whether tool calls survive one, is open.
+  Claude also holds a `subscriptions/listen` request open while the server advertises
+  list-changed notifications, which keeps the replica awake; the server no longer advertises them.
+- Still to verify: whether the listen requests stop, tool calls on a cold start, the own OAuth
+  client on a plugin's bundled connector, Claude in Chrome and mobile.
 
 ## Goal
 

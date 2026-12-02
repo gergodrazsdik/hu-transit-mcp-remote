@@ -33,7 +33,10 @@ type Config struct {
 // NewMCPServer returns the MCP server with the tools, for HTTP or stdio.
 func NewMCPServer(cfg Config) *mcp.Server {
 	s := mcp.NewServer(&mcp.Implementation{Name: "hu-transit", Title: "Hungarian public transport", Version: cfg.Version},
-		&mcp.ServerOptions{Instructions: tools.Instructions, Logger: cfg.Log})
+		&mcp.ServerOptions{Instructions: tools.Instructions, Logger: cfg.Log,
+			// The tool list never changes. Advertising list-changed notifications (the SDK's default)
+			// makes Claude hold a subscriptions/listen request open, which keeps the replica awake.
+			Capabilities: &mcp.ServerCapabilities{Tools: &mcp.ToolCapabilities{}}})
 	var guard tools.Guard
 	if cfg.Limiter != nil {
 		guard = func(ctx context.Context, req *mcp.CallToolRequest) error {
