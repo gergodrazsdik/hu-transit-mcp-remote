@@ -97,6 +97,18 @@ variable "cooldown_seconds" {
   nullable    = false
 }
 
+variable "warm_hours" {
+  description = "Cron expressions (Budapest time) for when one replica stays up, so calls don't wait for a cold start; null scales to zero all day. Costs about $2.5-4 a month for 07:00-23:00."
+  type = object({
+    start = string
+    end   = string
+  })
+  default = {
+    start = "0 7 * * *"
+    end   = "0 23 * * *"
+  }
+}
+
 variable "logs" {
   description = "Send console and system logs to a Log Analytics workspace (0.05 GB daily cap, 30 days). Off: only the live console stream (az containerapp logs show)."
   type        = bool

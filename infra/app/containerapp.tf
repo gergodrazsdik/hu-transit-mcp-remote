@@ -64,6 +64,24 @@ resource "azurerm_container_app" "mcp" {
       concurrent_requests = "10"
     }
 
+    # A cold start takes about 20 s, longer than Claude waits for a connector, so one replica
+    # stays up during the day (KEDA's cron scaler; the higher of the two rules wins). At night
+    # the app scales to zero and the first call after a quiet spell fails once.
+    dynamic "custom_scale_rule" {
+      for_each = var.warm_hours == null ? [] : [var.warm_hours]
+
+      content {
+        name             = "warm-hours"
+        custom_rule_type = "cron"
+        metadata = {
+          timezone        = "Europe/Budapest"
+          start           = custom_scale_rule.value.start
+          end             = custom_scale_rule.value.end
+          desiredReplicas = "1"
+        }
+      }
+    }
+
     container {
       name   = "mcp"
       image  = var.image

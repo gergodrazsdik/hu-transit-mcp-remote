@@ -58,8 +58,14 @@ Other results from that session:
   the cold start caused the first failure, and whether tool calls survive one, is open.
   Claude also holds a `subscriptions/listen` request open while the server advertises
   list-changed notifications, which keeps the replica awake; the server no longer advertises them.
-- Still to verify: whether the listen requests stop, tool calls on a cold start, the own OAuth
-  client on a plugin's bundled connector, Claude in Chrome and mobile.
+- Verified 2026-12-02 (phase 6, later): without the list-changed capability Claude opens no listen
+  request, and the app scales to zero after the cool-down. A tool call that wakes the app fails:
+  the container was up 16 s after the trigger, ready about 20 s after, and the chat had already
+  given up; its own reconnect a minute later worked. So the app keeps one replica during the day
+  (`warm_hours`, 07:00-23:00 Budapest time, KEDA cron rule) and scales to zero at night.
+- Still to verify: what the 11 s between the image pull and the container start is (the Key Vault
+  reference or the identity, and whether the app can do without it), the own OAuth client on a
+  plugin's bundled connector, Claude in Chrome and mobile.
 
 ## Goal
 
@@ -333,6 +339,7 @@ weesite already uses it, so count from zero.
 | Item | Monthly |
 | --- | --- |
 | Container App awake: 0.25 vCPU + 0.5 GiB ≈ $0.027 an hour. 30 uses × 10 min (with cool-down) ≈ 5 h | ≈ $0.15 |
+| Warm hours (added 2026-12-02, phase 6): one idle replica 07:00-23:00 Budapest time, at the idle vCPU price ($0.000003 a second): 0.25 vCPU + 0.5 GiB ≈ $0.0081 an hour × 16 h × 30.4 days | ≈ $3.95 |
 | Worst case, one replica awake all month | ≈ $19.50 |
 | Container Apps environment (consumption only, no workload profiles) | $0 |
 | Key Vault (a few secret reads per revision start) | ≈ $0 |
@@ -340,7 +347,7 @@ weesite already uses it, so count from zero.
 | DNS records in weesite's existing zone | $0 |
 | Managed certificate, GHCR public image, Entra app registration | $0 |
 | Log Analytics | $0 by default (see below) |
-| **Expected total** | **under $1** |
+| **Expected total** | **under $1; about $4.30 with the warm hours** |
 
 Logs: start with no Log Analytics workspace (`logs_destination` empty) and use
 `az containerapp logs show` (live console stream) when debugging. A variable turns on a workspace
