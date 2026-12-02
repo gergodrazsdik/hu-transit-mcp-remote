@@ -6,6 +6,7 @@ resource "azurerm_container_app" "mcp" {
   resource_group_name          = data.azurerm_resource_group.prod.name
   container_app_environment_id = azurerm_container_app_environment.main.id
   revision_mode                = "Single"
+  workload_profile_name        = "Consumption" # the environment's built-in profile, as Azure reports it
   tags                         = local.tags
 
   identity {

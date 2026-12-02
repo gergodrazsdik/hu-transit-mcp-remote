@@ -40,6 +40,12 @@ resource "azurerm_container_app_environment" "main" {
   logs_destination           = var.logs ? "log-analytics" : null
   log_analytics_workspace_id = var.logs ? azurerm_log_analytics_workspace.logs[0].id : null
   tags                       = local.tags
+
+  # Azure gives every new environment this built-in profile; left out, each plan removes it.
+  workload_profile {
+    name                  = "Consumption"
+    workload_profile_type = "Consumption"
+  }
 }
 
 # The app's own identity: reads the BKK key from the Key Vault.
