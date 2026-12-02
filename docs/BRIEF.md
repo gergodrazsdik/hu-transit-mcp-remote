@@ -85,7 +85,9 @@ Other results from that session:
   up the new version after a few minutes; **Check for updates** found it, **Update** installed it,
   and the connector's tools needed a manual refresh to show `nearby_stops`. The plugin's README
   says so.
-- Still to verify: Claude in Chrome.
+- Verified 2026-12-02 (after phase 7): `nearby_stops` works against the live API, on mobile too
+  (position from the device, nearest stop, then its departures), and Claude in Chrome uses the
+  plugin's connector. That closes the verify list.
 
 ## Goal
 
