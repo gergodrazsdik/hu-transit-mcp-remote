@@ -244,3 +244,56 @@ func TestCacheExpiresAndBounds(t *testing.T) {
 		t.Error("cache grew past its size")
 	}
 }
+
+func TestNearbyMergesPlatformsIntoStationsNearestFirst(t *testing.T) {
+	d := mustData(t, `{
+		"list": [
+			{"id": "BKK_F1", "name": "Kálvin tér", "type": "TRAM", "lat": 47.4895, "lon": 19.0612,
+				"routeIds": ["BKK_3470"], "parentStationId": "BKK_CS1"},
+			{"id": "BKK_F2", "name": "Kálvin tér", "type": "TRAM", "lat": 47.4896, "lon": 19.0610,
+				"routeIds": ["BKK_3490", "BKK_3470"], "parentStationId": "BKK_CS1"},
+			{"id": "BKK_F4", "name": "Nowhere", "type": "BUS"},
+			{"id": "BKK_F3", "name": "Astoria", "type": "BUS", "lat": 47.4940, "lon": 19.0600,
+				"routeIds": ["BKK_0090"]}
+		],
+		"references": {
+			"routes": {
+				"BKK_3470": {"shortName": "47", "type": "TRAM"},
+				"BKK_3490": {"shortName": "49", "type": "TRAM"},
+				"BKK_0090": {"shortName": "9", "type": "BUS"}
+			},
+			"stops": {"BKK_CS1": {"name": "Kálvin tér", "locationType": 1, "lat": 47.4896, "lon": 19.0611}}
+		}
+	}`)
+	stops := parseNearby(d, Coord{47.4970, 19.0500})
+	ids := []string{}
+	for _, s := range stops {
+		ids = append(ids, s.ID)
+	}
+	if !reflect.DeepEqual(ids, []string{"BKK_F3", "BKK_CS1", "BKK_F4"}) {
+		t.Fatalf("order: %v", ids)
+	}
+	station := stops[1]
+	if station.Kind != "station" || station.Name != "Kálvin tér" || !reflect.DeepEqual(station.Lines, []string{"47", "49"}) {
+		t.Errorf("station: %+v", station)
+	}
+	if stops[0].Distance == nil || station.Distance == nil || *stops[0].Distance >= *station.Distance {
+		t.Errorf("distances: %v %v", stops[0].Distance, station.Distance)
+	}
+	if stops[0].Kind != "bus" || stops[2].Distance != nil {
+		t.Errorf("stop without parent or position: %+v %+v", stops[0], stops[2])
+	}
+	if got := parseNearby(&data{}, Coord{47.5, 19}); len(got) != 0 {
+		t.Errorf("empty response: %+v", got)
+	}
+}
+
+func TestMetres(t *testing.T) {
+	lat, lon := 47.009, 19.0
+	if got := metres(Coord{47.0, 19.0}, &lat, &lon); got == nil || *got != 1001 {
+		t.Errorf("0.009° of latitude: %v", got)
+	}
+	if got := metres(Coord{47.0, 19.0}, nil, &lon); got != nil {
+		t.Errorf("no position: %v", *got)
+	}
+}

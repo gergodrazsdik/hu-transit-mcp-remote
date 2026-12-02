@@ -142,7 +142,7 @@ func TestMCPNeedsAToken(t *testing.T) {
 	for _, tool := range body["result"].(map[string]any)["tools"].([]any) {
 		names = append(names, tool.(map[string]any)["name"].(string))
 	}
-	if strings.Join(names, ",") != "departures,find_stop,plan_trip,service_alerts,train_connections" {
+	if strings.Join(names, ",") != "departures,find_stop,nearby_stops,plan_trip,service_alerts,train_connections" {
 		t.Errorf("tools: %v", names)
 	}
 
@@ -186,6 +186,12 @@ func TestInputErrorsAreShown(t *testing.T) {
 	text := result["content"].([]any)[0].(map[string]any)["text"].(string)
 	if result["isError"] != true || !strings.Contains(text, "start must look like") {
 		t.Errorf("bad start: %v", body)
+	}
+	_, body = rpc(t, h, "", "tools/call", call("nearby_stops", map[string]any{"location": "Deák Ferenc tér"}))
+	result = body["result"].(map[string]any)
+	text = result["content"].([]any)[0].(map[string]any)["text"].(string)
+	if result["isError"] != true || !strings.Contains(text, "location must look like") {
+		t.Errorf("bad location: %v", body)
 	}
 	_, body = rpc(t, h, "", "tools/call", call("departures", map[string]any{"stop": "BKK_X", "minutes": 999}))
 	if body["error"] == nil && body["result"].(map[string]any)["isError"] != true {

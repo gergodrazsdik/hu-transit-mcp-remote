@@ -16,6 +16,7 @@ The hu-transit tools read the official BKK FUTÁR API: live data, read-only.
 | Which trains go between two towns on a day, a timetable | `train_connections` |
 | Is a line disrupted, closed or diverted; why departures look wrong | `service_alerts` |
 | What a stop is called, or which of several stops is meant | `find_stop` |
+| Which stops are near the user, or near a position | `nearby_stops` |
 
 For a journey between towns with a change of train, use `plan_trip`: `train_connections` lists
 direct trains only. When departures look wrong (missing, long delays, a line that doesn't show
@@ -37,10 +38,15 @@ up), check `service_alerts` for that line before answering.
 
 When a question needs a starting point and the user gave none ("how do I get to Keleti?", "when
 is the next tram?"), use their current location: if a location tool or skill is available (as in
-the mobile apps), get the position and pass it to `plan_trip` as `lat,lon`. Don't take a home or
-usual stop from memory instead, unless the user asks for it. With no location available, ask
-where they're starting from. The tools can't list the stops near a position: for "the next tram
-near me", ask which stop, or use `plan_trip` from the position to the destination.
+the mobile apps), get the position as `lat,lon`. Don't take a home or usual stop from memory
+instead, unless the user asks for it. With no location available, ask where they're starting
+from.
+
+- For a route, pass the position to `plan_trip` as the origin.
+- For "the next tram near me", call `nearby_stops` with the position, pick the nearest stop or
+  station that serves the kind of line asked for, and call `departures` with its id. Say which stop
+  you used and how far it is. A server without `nearby_stops` (the local hu-transit-mcp): ask
+  which stop, or plan a trip from the position.
 
 ## Times
 
