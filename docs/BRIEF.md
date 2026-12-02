@@ -464,8 +464,8 @@ The repository is also a plugin marketplace:
 .claude-plugin/marketplace.json        marketplace "hu-transit", one plugin
 plugins/hu-transit/
   .claude-plugin/plugin.json           name "hu-transit", version, description, author, license
-  .mcp.json                            { "hu-transit": { "type": "http",
-                                         "url": "https://hu-transit.mcp.gergodrazsdik.com/mcp" } }
+  .mcp.json                            { "mcpServers": { "hu-transit": { "type": "http",
+                                         "url": "https://hu-transit.mcp.gergodrazsdik.com/mcp" } } }
   skills/hu-transit/SKILL.md           when and how to use the tools
   README.md                            (40+ words: what it does, how to use it, what data it sends)
   LICENSE
