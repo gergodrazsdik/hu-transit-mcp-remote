@@ -3,7 +3,7 @@ module github.com/gergodrazsdik/hu-transit-mcp-remote
 go 1.27.0
 
 require (
-	github.com/golang-jwt/jwt/v5 v5.3.1
+	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/google/jsonschema-go v0.4.3
 	github.com/modelcontextprotocol/go-sdk v1.9.0
 	golang.org/x/sync v0.25.0
