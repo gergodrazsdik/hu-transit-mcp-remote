@@ -6,6 +6,9 @@ export GOTOOLCHAIN := "local"
 
 image := "localhost/hu-transit-mcp:dev"
 
+# Personal recipes (gitignored), such as `just claude`
+import? 'local.just'
+
 # List the recipes
 default:
     @just --list --unsorted
