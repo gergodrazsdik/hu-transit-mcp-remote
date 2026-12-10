@@ -136,7 +136,7 @@ func (v *Verifier) Verify(ctx context.Context, token string, _ *http.Request) (*
 		jwt.WithLeeway(time.Minute),
 	)
 	if err != nil {
-		return nil, invalid("%v", err)
+		return nil, invalid("%v%s", err, describe(claims))
 	}
 	str := func(name string) string { s, _ := claims[name].(string); return s }
 	if str("ver") != "2.0" {
@@ -155,6 +155,26 @@ func (v *Verifier) Verify(ctx context.Context, token string, _ *http.Request) (*
 	}
 	exp, _ := claims.GetExpirationTime() // required above
 	return &auth.TokenInfo{Scopes: scopes, Expiration: exp.Time, UserID: oid}, nil
+}
+
+// describe names a rejected token's audience, issuer and expiry, as the token claims them (not
+// verified), so the log shows a token for another resource or one a client kept past expiry.
+// Empty when the token couldn't be decoded.
+func describe(claims jwt.MapClaims) string {
+	var parts []string
+	if aud, err := claims.GetAudience(); err == nil && len(aud) > 0 {
+		parts = append(parts, "aud="+strings.Join(aud, ","))
+	}
+	if iss, err := claims.GetIssuer(); err == nil && iss != "" {
+		parts = append(parts, "iss="+iss)
+	}
+	if exp, err := claims.GetExpirationTime(); err == nil && exp != nil {
+		parts = append(parts, "exp="+exp.UTC().Format(time.RFC3339))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return " (token claims " + strings.Join(parts, " ") + ")"
 }
 
 // invalid wraps auth.ErrInvalidToken, which makes the middleware answer 401 invalid_token.

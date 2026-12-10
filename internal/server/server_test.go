@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"io"
+	"log/slog"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -47,7 +48,8 @@ func fakeFutar(t *testing.T) *futar.Client {
 }
 
 // fakeEntra serves a signing key and returns a verifier for it and a token minter.
-func fakeEntra(t *testing.T) (*entra.Verifier, func(scp string) string) {
+// The minter takes the scp claim and, optionally, edits to the other claims.
+func fakeEntra(t *testing.T) (*entra.Verifier, func(scp string, edits ...func(jwt.MapClaims)) string) {
 	t.Helper()
 	key, err := rsa.GenerateKey(rand.Reader, 2048)
 	if err != nil {
@@ -66,11 +68,15 @@ func fakeEntra(t *testing.T) (*entra.Verifier, func(scp string) string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	mint := func(scp string) string {
-		tok := jwt.NewWithClaims(jwt.SigningMethodRS256, jwt.MapClaims{
+	mint := func(scp string, edits ...func(jwt.MapClaims)) string {
+		claims := jwt.MapClaims{
 			"iss": srv.URL + "/" + tenant + "/v2.0", "aud": client, "tid": tenant, "oid": owner, "ver": "2.0",
 			"scp": scp, "exp": time.Now().Add(time.Hour).Unix(),
-		})
+		}
+		for _, edit := range edits {
+			edit(claims)
+		}
+		tok := jwt.NewWithClaims(jwt.SigningMethodRS256, claims)
 		tok.Header["kid"] = "k1"
 		s, err := tok.SignedString(key)
 		if err != nil {
@@ -151,6 +157,42 @@ func TestMCPNeedsAToken(t *testing.T) {
 	sc, _ := result["structuredContent"].(map[string]any)
 	if result["isError"] == true || sc["stop"] != "Deák Ferenc tér" || sc["count"] != float64(1) {
 		t.Errorf("departures: %v", body)
+	}
+}
+
+func TestRejectionsAreLogged(t *testing.T) {
+	v, mint := fakeEntra(t)
+	var logs bytes.Buffer
+	h := NewHandler(Config{Client: fakeFutar(t), Verifier: v, Log: slog.New(slog.NewJSONHandler(&logs, nil))})
+	graph := "00000003-0000-0000-c000-000000000000"
+	tokens := []struct{ name, token, reason string }{
+		{"no token", "", "no bearer token"},
+		{"other audience", mint("mcp.access", func(c jwt.MapClaims) { c["aud"] = graph }), "aud=" + graph},
+		{"expired", mint("mcp.access", func(c jwt.MapClaims) { c["exp"] = time.Now().Add(-time.Hour).Unix() }), "token is expired"},
+		{"wrong scope", mint("User.Read"), "insufficient scope"},
+	}
+	for _, tc := range tokens {
+		logs.Reset()
+		resp, _ := rpc(t, h, tc.token, "tools/list", map[string]any{})
+		var line map[string]any
+		if err := json.Unmarshal(logs.Bytes(), &line); err != nil {
+			t.Fatalf("%s: log %q: %v", tc.name, logs.String(), err)
+		}
+		reason, _ := line["reason"].(string)
+		if line["status"] != float64(resp.StatusCode) || !strings.Contains(reason, tc.reason) {
+			t.Errorf("%s: logged %v", tc.name, line)
+		}
+		if tc.token != "" && strings.Contains(logs.String(), tc.token) {
+			t.Errorf("%s: the log holds the token", tc.name)
+		}
+	}
+
+	logs.Reset()
+	if resp, _ := rpc(t, h, mint("mcp.access"), "tools/list", map[string]any{}); resp.StatusCode != http.StatusOK {
+		t.Fatalf("tools/list: %d", resp.StatusCode)
+	}
+	if strings.Contains(logs.String(), `"reason"`) {
+		t.Errorf("a served request has a reason: %s", logs.String())
 	}
 }
 
