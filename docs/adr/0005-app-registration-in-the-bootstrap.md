@@ -1,6 +1,7 @@
 # 0005: The Entra app registration in the bootstrap
 
-- Status: accepted (2026-12-02)
+- Status: accepted (2026-12-02); amended by [0006](0006-separate-oauth-client.md) (Claude's client
+  is a second registration)
 - Date: 2026-12-02
 - Amends: the brief's "Sign-in with Entra ID" (where the app registration lives) and the apply
   identity's Graph permission in "Azure infrastructure"

@@ -348,10 +348,10 @@ restart:
     az containerapp revision restart --resource-group rg-hutransit-prod --name ca-hutransit --revision "$revision" --only-show-errors --output none
     echo "Restarted $revision."
 
-# Print the app registration's client ID, for the connector's custom OAuth settings (maintainer; needs `az login`)
+# Print Claude's OAuth client ID (the hu-transit-mcp-claude registration), for the connector's custom OAuth settings (maintainer; needs `az login`)
 [group('maintainer')]
 client-id:
-    @az ad app list --display-name hu-transit-mcp --query "[0].appId" --output tsv
+    @az ad app list --display-name hu-transit-mcp-claude --query "[0].appId" --output tsv
 
 # Kill switch: deactivate the app's revisions, so nothing serves or wakes; ingress, allowlist and domain stay (maintainer; needs `az login`)
 [group('maintainer')]
