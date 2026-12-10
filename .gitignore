@@ -4,6 +4,7 @@
 .envrc
 .direnv/
 CLAUDE.local.md
+local.just
 .claude/settings.local.json
 
 # OpenTofu
