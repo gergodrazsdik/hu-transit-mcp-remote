@@ -51,7 +51,7 @@ not counted.
 | Use: about 30 conversations, each keeping the app awake about 10 minutes | about $0.15 |
 | Request alert | about $0.10 |
 | State storage, Key Vault keys and secret reads | under $0.10 |
-| Environment, managed certificate, GHCR image, Entra app registration | $0 |
+| Environment, managed certificate, GHCR image, Entra app registrations | $0 |
 | **Total** | **about $4.30** |
 
 The resource group has a budget ($8 by default) that mails at 80% spent and 100% forecast.
@@ -65,7 +65,7 @@ assign users, a domain you can add a CNAME and a TXT record to, a
 [BKK FUTÁR API key](https://opendata.bkk.hu), and a fork of this repository.
 
 1. **Bootstrap** (once, from your machine): state storage and encryption, the CI identities, the
-   app's resource group and budget, the Entra app registration, and the GitHub environments,
+   app's resource group and budget, the Entra app registrations, and the GitHub environments,
    secrets and variables. See [infra/bootstrap](infra/bootstrap/README.md).
 2. **Repository settings**: `just github-settings` applies the merge settings and the `main`
    ruleset (pull requests, signed commits, required checks).
@@ -89,7 +89,7 @@ approval in the `plan` environment), and merging to `main` applies them and depl
 | `just bkk-key` | Stores the BKK key from `pass` as a new Key Vault version and restarts the app |
 | `just disable`, `just enable` | Kill switch: deactivates the app's revisions, and back. While off, every request gets `404` (even before the allowlist) and nothing wakes; the domain and allowlist stay. A deploy or an app change in `infra-apply` makes a new, active revision |
 | `just allow-my-ip`, `just deny-my-ip` | Lets this machine through the allowlist for `curl` tests, and back (Claude Code doesn't need it: it reaches the server through the account's connector) |
-| `just client-id` | Prints the app registration's client ID, for the connector |
+| `just client-id` | Prints Claude's OAuth client ID (`hu-transit-mcp-claude`), for the connector |
 | `just release` | Tags the plugin's version on `main`; the `plugin-release` workflow attaches the zip |
 | `just github-settings-check` | Reports differences from the repository settings and ruleset |
 

@@ -24,8 +24,9 @@ the same tools except `nearby_stops`.
    `gergodrazsdik/hu-transit-mcp-remote`, then install **hu-transit**. Or upload the zip from the
    repository's releases with **Add > Upload plugin**.
 2. Connect the plugin's connector when Claude asks (or on the plugin's **Connectors** tab). Entra
-   ID has no dynamic client registration, so choose the custom OAuth option and enter the app
-   registration's client ID (`just client-id` prints it; no secret), then sign in with Microsoft.
+   ID has no dynamic client registration, so choose the custom OAuth option and enter the client
+   ID of the `hu-transit-mcp-claude` registration (`just client-id` prints it; no secret), then
+   sign in with Microsoft.
    If you added the server earlier as a custom connector, remove it: the plugin's connector
    replaces it.
 3. Ask something like "When is the next M2 from Deák Ferenc tér?"

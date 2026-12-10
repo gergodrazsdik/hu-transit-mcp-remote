@@ -12,7 +12,7 @@ Adapted from Weesite's bootstrap.
 | Encryption | Key Vault `kv-hutransit-tf-<suffix>` (RBAC, purge protection, 90-day soft delete) with one RSA key per state, used by OpenTofu's `azure_vault` key provider |
 | App resource group | `rg-hutransit-prod`, with a monthly budget (alerts at 80% spent and 100% forecast) |
 | Identities | User-assigned managed identities with GitHub federated credentials (no client secrets), in the state resource group: `id-hutransit-plan` and `id-hutransit-apply-prod` |
-| Sign-in | The Entra app registration `hu-transit-mcp` and its service principal: Application ID URI `https://<mcp_hostname>/mcp`, scope `mcp.access`, v2 tokens, public client with Claude's redirect URI, assignment required, the runner assigned ([signin.tf](signin.tf), [ADR 0005](../../docs/adr/0005-app-registration-in-the-bootstrap.md)) |
+| Sign-in | Two Entra app registrations and their service principals ([signin.tf](signin.tf), [ADR 0005](../../docs/adr/0005-app-registration-in-the-bootstrap.md), [ADR 0006](../../docs/adr/0006-separate-oauth-client.md)): the API `hu-transit-mcp` (Application ID URI `https://<mcp_hostname>/mcp`, scope `mcp.access`, v2 tokens) and Claude's OAuth client `hu-transit-mcp-claude` (public client with Claude's redirect URI, pre-authorized for `mcp.access`); assignment required on both, the runner assigned |
 | Resource providers | Registers what the bootstrap and `infra/app` use (azurerm 5.x registers nothing by default) |
 | GitHub | Environments `prod` (deploys from the default branch only, after a reviewer's approval) and `plan` (pull request plans, from any branch, after a reviewer's approval); admins can't bypass either. Their secrets, repository secrets and variables, and Dependabot secrets |
 
@@ -27,15 +27,15 @@ states or the means to decrypt them.
 | `id-hutransit-apply-prod` | `environment:prod` | Contributor on `rg-hutransit-prod`; Role Based Access Control Administrator there, limited by a condition to assigning Key Vault Secrets User to service principals; Storage Blob Data Contributor on the `prod` container; Key Vault Crypto User on the `prod` key |
 | the runner (you) | | Key Vault Crypto Officer on the state vault, Storage Blob Data Contributor on the `bootstrap` container, Key Vault Secrets Officer on `rg-hutransit-prod` (for `just bkk-key`) |
 
-- Neither CI identity has a Microsoft Graph permission: the app registration is made here, where
+- Neither CI identity has a Microsoft Graph permission: the app registrations are made here, where
   assigning users needs the runner's directory rights anyway (ADR 0005).
 - Subjects use GitHub's immutable format, `repo:<owner>@<owner-id>/<repo>@<repo-id>:...`, so a
   renamed or re-created repository doesn't inherit the trust.
 - The plan identity can't write the state, so plans run with `-lock=false`.
-- No state holds a secret: the app registration is a public client, and the BKK key is stored with
+- No state holds a secret: Claude's client is a public client, and the BKK key is stored with
   `just bkk-key`, outside OpenTofu. So there's no audit log of state reads (Weesite has one).
 - The runner needs Global Administrator (or Privileged Role Administrator and Application
-  Administrator) in the tenant: it creates the app registration and assigns users to it.
+  Administrator) in the tenant: it creates the app registrations and assigns users to them.
 
 ## GitHub secrets and variables
 
@@ -43,7 +43,7 @@ states or the means to decrypt them.
 | --- | --- | --- |
 | `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | environment secrets (`prod`) | the apply identity |
 | `AZURE_PLAN_CLIENT_ID`, `AZURE_TENANT_ID`, `AZURE_SUBSCRIPTION_ID` | repository and Dependabot secrets | the plan identity (plan jobs on the default branch have no environment) |
-| `ENTRA_CLIENT_ID`, `ALLOWED_OIDS` | repository and Dependabot secrets | the app registration's client ID, and the object IDs of the users who may sign in (the runner and `allowed_user_object_ids`), for `infra/app` |
+| `ENTRA_CLIENT_ID`, `ALLOWED_OIDS` | repository and Dependabot secrets | the API registration's client ID (the tokens' audience), and the object IDs of the users who may sign in (the runner and `allowed_user_object_ids`), for `infra/app` |
 | `TF_STATE_RESOURCE_GROUP`, `TF_STATE_STORAGE_ACCOUNT`, `TF_STATE_KEY_VAULT_URI` | repository variables | where the `infra/app` state lives; its container and key are named `prod` |
 | `MCP_HOSTNAME` | repository variable | the public hostname |
 
