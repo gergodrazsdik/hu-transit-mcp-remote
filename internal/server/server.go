@@ -6,6 +6,7 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/auth"
@@ -102,7 +103,9 @@ func inFlight(n int, next http.Handler) http.Handler {
 }
 
 // logRequests logs each request's method, path, status and duration: never headers (the
-// Authorization header carries the token) or query strings.
+// Authorization header carries the token) or query strings. A 401 or 403 also gets the reason
+// the sign-in check gave in the response body (no token, expired, wrong audience, missing scope),
+// which never holds the token itself.
 func logRequests(log *slog.Logger, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
@@ -111,19 +114,38 @@ func logRequests(log *slog.Logger, next http.Handler) http.Handler {
 		if r.URL.Path == "/healthz" {
 			return
 		}
-		log.LogAttrs(r.Context(), slog.LevelInfo, "request", slog.String("method", r.Method),
-			slog.String("path", r.URL.Path), slog.Int("status", rec.status), slog.Duration("took", time.Since(start)))
+		attrs := []slog.Attr{slog.String("method", r.Method), slog.String("path", r.URL.Path),
+			slog.Int("status", rec.status), slog.Duration("took", time.Since(start))}
+		if rec.denied() {
+			attrs = append(attrs, slog.String("reason", strings.TrimSpace(rec.reason.String())))
+		}
+		log.LogAttrs(r.Context(), slog.LevelInfo, "request", attrs...)
 	})
 }
+
+// maxReason caps how much of a 401 or 403 body the log keeps.
+const maxReason = 512
 
 type statusRecorder struct {
 	http.ResponseWriter
 	status int
+	reason strings.Builder
+}
+
+func (r *statusRecorder) denied() bool {
+	return r.status == http.StatusUnauthorized || r.status == http.StatusForbidden
 }
 
 func (r *statusRecorder) WriteHeader(code int) {
 	r.status = code
 	r.ResponseWriter.WriteHeader(code)
+}
+
+func (r *statusRecorder) Write(b []byte) (int, error) {
+	if r.denied() && r.reason.Len() < maxReason {
+		r.reason.Write(b[:min(len(b), maxReason-r.reason.Len())])
+	}
+	return r.ResponseWriter.Write(b)
 }
 
 func (r *statusRecorder) Unwrap() http.ResponseWriter { return r.ResponseWriter }
